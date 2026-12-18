@@ -1,0 +1,50 @@
+@inherits LayoutComponentBase
+
+<div class="shell">
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-mark">C</div>
+            <div class="brand-text">
+                <div class="brand-name">Conduit</div>
+                <div class="brand-sub">Forensic orchestration</div>
+            </div>
+        </div>
+
+        <nav class="nav">
+            <div class="nav-section">Operate</div>
+            <NavLink href="" Match="NavLinkMatch.All">
+                <Icon Name="dashboard" /><span>Dashboard</span>
+            </NavLink>
+            <NavLink href="runs">
+                <Icon Name="runs" /><span>Runs</span>
+            </NavLink>
+            <NavLink href="cases">
+                <Icon Name="cases" /><span>Cases</span>
+            </NavLink>
+
+            <div class="nav-section">Build</div>
+            <NavLink href="workflows">
+                <Icon Name="workflows" /><span>Workflows</span>
+            </NavLink>
+            <NavLink href="tools">
+                <Icon Name="tools" /><span>Tool catalogue</span>
+            </NavLink>
+
+            <div class="nav-section">Infrastructure</div>
+            <NavLink href="nodes">
+                <Icon Name="nodes" /><span>Nodes</span>
+            </NavLink>
+            <a href="/api-docs" target="_blank" rel="noopener">
+                <Icon Name="api" /><span>API reference</span>
+            </a>
+        </nav>
+
+        <div class="sidebar-foot">
+            <ThemeToggle />
+        </div>
+    </aside>
+
+    <div class="main">
+        @Body
+    </div>
+</div>

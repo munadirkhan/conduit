@@ -1,0 +1,239 @@
+@page "/tools"
+@inject ToolRegistry Registry
+
+<PageTitle>Tools — Conduit</PageTitle>
+
+<div class="topbar">
+    <div class="topbar-title">
+        <h1>Tools</h1>
+        <span class="topbar-sub">@Registry.Tools.Count definitions in the catalogue</span>
+    </div>
+</div>
+
+<div class="page page-narrow">
+    <div class="stack">
+        <div class="banner banner-info">
+            <div>
+                A tool definition is the contract between a third-party executable and the workflow
+                engine. It declares which parameters may be supplied, how each one is rendered onto
+                the command line, and which outputs a later step is allowed to reference. The
+                command generator works from these declarations and nothing else, so what is listed
+                on this page is exactly what Conduit can drive.
+            </div>
+        </div>
+
+        @if (Registry.Tools.Count == 0)
+        {
+            <div class="card">
+                <div class="empty">
+                    <h3>No tools registered</h3>
+                    <p>The catalogue is filled at startup from the built-in definitions. An empty
+                       catalogue means the registry was constructed with an empty tool list.</p>
+                </div>
+            </div>
+        }
+
+        @foreach (var vendor in Vendors())
+        {
+            <h2>@vendor.Key</h2>
+
+            @foreach (var tool in vendor.OrderBy(t => t.Name))
+            {
+                <div class="card">
+                    <div class="card-head">
+                        <div class="row wrap">
+                            <h3>@tool.Name</h3>
+                            <span class="tag">@tool.Id</span>
+                        </div>
+                        @if (tool.ArgumentsUndocumented)
+                        {
+                            <span class="pill pill-run">Arguments unverified</span>
+                        }
+                    </div>
+
+                    <div class="card-body">
+                        <div class="stack">
+                            @if (!string.IsNullOrWhiteSpace(tool.Description))
+                            {
+                                <p class="muted">@tool.Description</p>
+                            }
+
+                            <div class="grid grid-3">
+                                <div class="stack-sm">
+                                    <div class="stat-label">Executable</div>
+                                    <div class="mono">@tool.Executable</div>
+                                </div>
+                                <div class="stack-sm">
+                                    <div class="stat-label">Sub-command</div>
+                                    <div class="mono">@(string.IsNullOrEmpty(tool.Verb) ? "none" : tool.Verb)</div>
+                                </div>
+                                <div class="stack-sm">
+                                    <div class="stat-label">Argument style</div>
+                                    <div class="mono">@StyleExample(tool.ArgumentStyle)</div>
+                                </div>
+                            </div>
+
+                            @if (tool.ArgumentsUndocumented)
+                            {
+                                <div class="banner banner-warn">
+                                    <div>
+                                        The vendor publishes no command-line reference for this tool, so Conduit
+                                        declares no parameters for it and passes operator-supplied arguments
+                                        through unchecked. Nothing validates them before the run: a wrong flag is
+                                        discovered by the executable on the node, not by the designer. Inventing
+                                        flag names would hide that, which is worse than stating it.
+                                    </div>
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrWhiteSpace(tool.ReferenceUrl))
+                            {
+                                <p class="faint">
+                                    Transcribed from
+                                    <a href="@tool.ReferenceUrl" target="_blank" rel="noopener">@tool.ReferenceUrl</a>
+                                </p>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="card-head">
+                        <h3>Parameters</h3>
+                        <span class="tag">@tool.Parameters.Count</span>
+                    </div>
+                    <div class="card-body flush">
+                        @if (tool.Parameters.Count == 0)
+                        {
+                            <div class="empty">
+                                <h3>No declared parameters</h3>
+                                <p>
+                                    @(tool.ArgumentsUndocumented
+                                        ? "Arguments for this tool are supplied verbatim by the operator."
+                                        : "This tool is invoked with no options.")
+                                </p>
+                            </div>
+                        }
+                        else
+                        {
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Flag</th>
+                                        <th>Kind</th>
+                                        <th>Type</th>
+                                        <th>Required</th>
+                                        <th>Default</th>
+                                        <th>Description</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var parameter in tool.Parameters)
+                                    {
+                                        <tr>
+                                            <td class="mono">@parameter.Name</td>
+                                            <td class="mono">
+                                                @(parameter.Kind == ParameterKind.Positional
+                                                    ? $"position {parameter.Position}"
+                                                    : parameter.Flag)
+                                            </td>
+                                            <td>@parameter.Kind</td>
+                                            <td>@parameter.Type</td>
+                                            <td>
+                                                @if (parameter.Required)
+                                                {
+                                                    <span class="pill pill-accent">Required</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="faint">optional</span>
+                                                }
+                                            </td>
+                                            <td class="mono">@(parameter.Default ?? "—")</td>
+                                            <td class="muted">@parameter.Description</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                    </div>
+
+                    <div class="card-head">
+                        <h3>Outputs</h3>
+                        <span class="tag">@tool.Outputs.Count</span>
+                    </div>
+                    <div class="card-body flush">
+                        @if (tool.Outputs.Count == 0)
+                        {
+                            <div class="empty">
+                                <h3>No declared outputs</h3>
+                                <p>Nothing downstream can bind to this step; it runs for its side effects alone.</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Name</th>
+                                        <th>Source</th>
+                                        <th>Type</th>
+                                        <th>Path</th>
+                                        <th>Description</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var output in tool.Outputs)
+                                    {
+                                        <tr>
+                                            <td class="mono">@output.Name</td>
+                                            <td>@SourceLabel(output)</td>
+                                            <td>
+                                                @if (output.Type == OutputType.Collection)
+                                                {
+                                                    <span class="pill pill-accent">Collection</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="faint">scalar</span>
+                                                }
+                                            </td>
+                                            <td class="mono">@(string.IsNullOrEmpty(output.Path) ? "—" : output.Path)</td>
+                                            <td class="muted">@output.Description</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private IEnumerable<IGrouping<string, ToolDefinition>> Vendors() =>
+        Registry.Tools.Values
+            .GroupBy(t => string.IsNullOrWhiteSpace(t.Vendor) ? "Unattributed" : t.Vendor)
+            .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Shows the style as the shape it produces. The name of the enum member means nothing
+    /// to an examiner checking a definition against a vendor's manual; the rendered form does.
+    /// </summary>
+    private static string StyleExample(ArgumentStyle style) => style switch
+    {
+        ArgumentStyle.GnuEquals => "--flag=value",
+        ArgumentStyle.WindowsColon => "/flag:value",
+        _ => "--flag value"
+    };
+
+    private static string SourceLabel(ToolOutput output) => output.Source switch
+    {
+        OutputSource.StdoutJson => "stdout (JSON)",
+        OutputSource.StdoutText => "stdout (text)",
+        OutputSource.JsonFile => $"JSON file from {output.FileParameter}",
+        OutputSource.ParameterEcho => "parameter echo",
+        _ => output.Source.ToString()
+    };
+}

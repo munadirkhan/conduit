@@ -1,0 +1,399 @@
+@page "/cases"
+@using Conduit.Data
+@using Microsoft.EntityFrameworkCore
+@inject ConduitDbContext Db
+@rendermode InteractiveServer
+
+<PageTitle>Cases — Conduit</PageTitle>
+
+<div class="topbar">
+    <div class="topbar-title">
+        <h1>Cases</h1>
+        <span class="topbar-sub">@_cases.Count open in this installation</span>
+    </div>
+</div>
+
+<div class="page page-narrow">
+    <div class="stack">
+        @if (MismatchCount > 0)
+        {
+            <div class="banner banner-bad">
+                <div>
+                    <strong>@MismatchCount evidence source@(MismatchCount == 1 ? string.Empty : "s") failed hash verification.</strong>
+                    The digest recorded before the transfer does not match the digest recomputed
+                    after it, which means the data changed while it was being handled. Treat the
+                    affected copies as unreliable and re-acquire from the original.
+                </div>
+            </div>
+        }
+
+        <div class="card">
+            <div class="card-head">
+                <h2>Open a case</h2>
+            </div>
+            <div class="card-body">
+                <div class="grid grid-2">
+                    <div class="field">
+                        <label for="case-number">Case number</label>
+                        <input id="case-number" @bind="_newNumber" @bind:event="oninput" />
+                        <div class="field-hint">Lab-assigned reference, e.g. 26-004182. Unique across the installation.</div>
+                    </div>
+                    <div class="field">
+                        <label for="case-description">Description</label>
+                        <input id="case-description" @bind="_newDescription" @bind:event="oninput" />
+                        <div class="field-hint">What the matter is, in the words the examiner will recognise it by.</div>
+                    </div>
+                </div>
+
+                @if (_newError is not null)
+                {
+                    <div class="banner banner-bad">
+                        <div>@_newError</div>
+                    </div>
+                }
+
+                <div class="row" style="margin-top:var(--s3)">
+                    <button class="btn btn-sm btn-primary" @onclick="CreateCaseAsync" disabled="@_busy">
+                        <Icon Name="plus" /> Open case
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        @if (_cases.Count == 0)
+        {
+            <div class="card">
+                <div class="empty">
+                    <h3>No cases yet</h3>
+                    <p>A run has to hang off a case so that every command, exit code and hash can be
+                       traced back to the matter it was performed under. Open one to start.</p>
+                </div>
+            </div>
+        }
+
+        @foreach (var caseItem in _cases)
+        {
+            var expanded = _expanded.Contains(caseItem.Id);
+            var mismatched = caseItem.EvidenceSources.Count(e => e.TransferVerified == false);
+
+            <div class="card" @key="caseItem.Id">
+                <div class="card-head">
+                    <div class="row wrap">
+                        <h2>@caseItem.CaseNumber</h2>
+                        <span class="pill @StatusCss(caseItem.Status)">@caseItem.Status</span>
+                        @if (mismatched > 0)
+                        {
+                            <span class="pill pill-bad">@mismatched hash mismatch</span>
+                        }
+                    </div>
+                    <div class="row wrap">
+                        <span class="tag">@caseItem.EvidenceSources.Count evidence</span>
+                        <span class="faint mono">@caseItem.CreatedAt.ToString("yyyy-MM-dd HH:mm")</span>
+                        <button class="btn btn-sm" @onclick="() => Toggle(caseItem.Id)">
+                            @(expanded ? "Hide evidence" : "Show evidence")
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card-body">
+                    <p class="muted">
+                        @(string.IsNullOrWhiteSpace(caseItem.Description) ? "No description recorded." : caseItem.Description)
+                    </p>
+                </div>
+
+                @if (expanded)
+                {
+                    <div class="card-head">
+                        <h3>Evidence sources</h3>
+                    </div>
+                    <div class="card-body flush">
+                        @if (caseItem.EvidenceSources.Count == 0)
+                        {
+                            <div class="empty">
+                                <h3>No evidence attached</h3>
+                                <p>Attach the acquisitions this case covers before running a workflow against it.</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Evidence</th>
+                                        <th>Path</th>
+                                        <th>Format</th>
+                                        <th>Size</th>
+                                        <th>Transfer</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var evidence in caseItem.EvidenceSources.OrderBy(e => e.EvidenceNumber))
+                                    {
+                                        <tr @key="evidence.Id">
+                                            <td class="mono">@evidence.EvidenceNumber</td>
+                                            <td class="mono">@evidence.Path</td>
+                                            <td>@FormatLabel(evidence.Format)</td>
+                                            <td class="mono">@SizeLabel(evidence.SizeBytes)</td>
+                                            <td>
+                                                <span class="pill @VerificationCss(evidence.TransferVerified)">
+                                                    @VerificationLabel(evidence.TransferVerified)
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                    </div>
+
+                    @if (mismatched > 0)
+                    {
+                        <div class="card-body">
+                            <div class="banner banner-bad">
+                                <div>
+                                    Evidence on this case changed between the pre-transfer and post-transfer
+                                    hash. Nothing derived from the affected copy can be relied on.
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    <div class="card-head">
+                        <h3>Attach an evidence source</h3>
+                    </div>
+                    <div class="card-body">
+                        @{
+                            var draft = Draft(caseItem.Id);
+                        }
+                        <div class="grid grid-3">
+                            <div class="field">
+                                <label for="@($"evidence-number-{caseItem.Id}")">Evidence number</label>
+                                <input id="@($"evidence-number-{caseItem.Id}")" @bind="draft.Number" @bind:event="oninput" />
+                                <div class="field-hint">Exhibit reference within this case, e.g. 001A.</div>
+                            </div>
+                            <div class="field">
+                                <label for="@($"evidence-path-{caseItem.Id}")">Path</label>
+                                <input id="@($"evidence-path-{caseItem.Id}")" @bind="draft.Path" @bind:event="oninput" />
+                                <div class="field-hint">Path to the image or collection as the node sees it.</div>
+                            </div>
+                            <div class="field">
+                                <label for="@($"evidence-format-{caseItem.Id}")">Format</label>
+                                <select id="@($"evidence-format-{caseItem.Id}")" @bind="draft.Format">
+                                    @foreach (var format in Enum.GetValues<EvidenceFormat>())
+                                    {
+                                        <option value="@format">@FormatLabel(format)</option>
+                                    }
+                                </select>
+                                <div class="field-hint">Container the acquisition arrived in.</div>
+                            </div>
+                        </div>
+
+                        @if (draft.Error is not null)
+                        {
+                            <div class="banner banner-bad">
+                                <div>@draft.Error</div>
+                            </div>
+                        }
+
+                        <div class="row" style="margin-top:var(--s3)">
+                            <button class="btn btn-sm" @onclick="() => AttachAsync(caseItem.Id)" disabled="@_busy">
+                                <Icon Name="plus" /> Attach
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private List<Case> _cases = [];
+    private readonly HashSet<Guid> _expanded = [];
+    private readonly Dictionary<Guid, EvidenceDraft> _drafts = [];
+
+    private string _newNumber = string.Empty;
+    private string _newDescription = string.Empty;
+    private string? _newError;
+    private bool _busy;
+
+    private int MismatchCount => _cases.Sum(c => c.EvidenceSources.Count(e => e.TransferVerified == false));
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _cases = await Db.Cases
+            .AsNoTracking()
+            .Include(c => c.EvidenceSources)
+            .OrderByDescending(c => c.CreatedAt)
+            .ToListAsync();
+    }
+
+    private void Toggle(Guid caseId)
+    {
+        if (!_expanded.Remove(caseId))
+        {
+            _expanded.Add(caseId);
+        }
+    }
+
+    private async Task CreateCaseAsync()
+    {
+        _newError = null;
+
+        var number = _newNumber.Trim();
+        if (number.Length == 0)
+        {
+            _newError = "A case needs a case number.";
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            // Checked before saving rather than letting the unique index throw: a constraint
+            // violation reaches the operator as an unhandled exception they cannot act on.
+            var lowered = number.ToLowerInvariant();
+            if (await Db.Cases.AnyAsync(c => c.CaseNumber.ToLower() == lowered))
+            {
+                _newError = $"Case '{number}' already exists. Two cases sharing one number is a data-entry error, not a merge.";
+                return;
+            }
+
+            Db.Cases.Add(new Case
+            {
+                CaseNumber = number,
+                Description = _newDescription.Trim()
+            });
+
+            await Db.SaveChangesAsync();
+
+            _newNumber = string.Empty;
+            _newDescription = string.Empty;
+
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task AttachAsync(Guid caseId)
+    {
+        var draft = Draft(caseId);
+        draft.Error = null;
+
+        var number = draft.Number.Trim();
+        var path = draft.Path.Trim();
+
+        if (number.Length == 0 || path.Length == 0)
+        {
+            draft.Error = "An evidence source needs both an evidence number and a path.";
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            var lowered = number.ToLowerInvariant();
+            if (await Db.EvidenceSources.AnyAsync(e => e.CaseId == caseId && e.EvidenceNumber.ToLower() == lowered))
+            {
+                draft.Error = $"Evidence '{number}' is already attached to this case.";
+                return;
+            }
+
+            Db.EvidenceSources.Add(new EvidenceSource
+            {
+                CaseId = caseId,
+                EvidenceNumber = number,
+                Path = path,
+                Format = draft.Format
+            });
+
+            await Db.SaveChangesAsync();
+
+            _drafts.Remove(caseId);
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private EvidenceDraft Draft(Guid caseId)
+    {
+        if (!_drafts.TryGetValue(caseId, out var draft))
+        {
+            // One draft per case: two cases may be expanded at once and their half-typed
+            // entries must not share fields.
+            draft = new EvidenceDraft();
+            _drafts[caseId] = draft;
+        }
+
+        return draft;
+    }
+
+    private sealed class EvidenceDraft
+    {
+        public string Number { get; set; } = string.Empty;
+        public string Path { get; set; } = string.Empty;
+        public EvidenceFormat Format { get; set; } = EvidenceFormat.Unknown;
+        public string? Error { get; set; }
+    }
+
+    private static string StatusCss(CaseStatus status) => status switch
+    {
+        CaseStatus.Complete => "pill-ok",
+        CaseStatus.Failed => "pill-bad",
+        CaseStatus.Processing => "pill-run",
+        CaseStatus.Ready => "pill-accent",
+        _ => "pill-idle"
+    };
+
+    private static string VerificationCss(bool? verified) => verified switch
+    {
+        true => "pill-ok",
+        false => "pill-bad",
+        _ => "pill-idle"
+    };
+
+    private static string VerificationLabel(bool? verified) => verified switch
+    {
+        true => "verified",
+        false => "HASH MISMATCH",
+        _ => "not transferred"
+    };
+
+    private static string FormatLabel(EvidenceFormat format) => format switch
+    {
+        EvidenceFormat.Raw => "Raw / dd",
+        EvidenceFormat.EnCase => "EnCase (.E01)",
+        EvidenceFormat.EnCaseLogical => "EnCase logical (.L01)",
+        EvidenceFormat.AccessData => "AccessData (.AD1)",
+        EvidenceFormat.Aff4 => "AFF4",
+        EvidenceFormat.FileCollection => "File collection",
+        EvidenceFormat.MemoryImage => "Memory image",
+        _ => "Unknown"
+    };
+
+    /// <summary>Zero means nothing has measured the source yet, not an empty image.</summary>
+    private static string SizeLabel(long bytes)
+    {
+        if (bytes <= 0) { return "not measured"; }
+
+        string[] units = ["B", "KB", "MB", "GB", "TB", "PB"];
+        double value = bytes;
+        var unit = 0;
+
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+
+        return $"{value:0.##} {units[unit]}";
+    }
+}

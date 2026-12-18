@@ -1,0 +1,239 @@
+@page "/nodes"
+@using Conduit.Data
+@using Microsoft.EntityFrameworkCore
+@inject ConduitDbContext Db
+@rendermode InteractiveServer
+
+<PageTitle>Nodes — Conduit</PageTitle>
+
+<div class="topbar">
+    <div class="topbar-title">
+        <h1>Nodes</h1>
+        <span class="topbar-sub">@_nodes.Count registered</span>
+    </div>
+</div>
+
+<div class="page page-narrow">
+    <div class="stack">
+        <div class="banner banner-info">
+            <div>
+                A node is a worker machine with a Conduit agent on it, not a vertex in the workflow
+                graph — graph vertices are steps, and nodes are the hardware those steps land on. A
+                step can only be scheduled onto a node that has registered the tool the step uses,
+                and each registration records that machine's own build of the tool, because two
+                machines in the same lab routinely run different builds and a finding has to be
+                traceable to the exact software that produced it.
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head">
+                <h2>Register a node</h2>
+            </div>
+            <div class="card-body">
+                <div class="grid grid-2">
+                    <div class="field">
+                        <label for="node-name">Name</label>
+                        <input id="node-name" @bind="_name" @bind:event="oninput" />
+                        <div class="field-hint">Unique across the installation; shown in run details.</div>
+                    </div>
+                    <div class="field">
+                        <label for="node-address">Address</label>
+                        <input id="node-address" @bind="_address" @bind:event="oninput" />
+                        <div class="field-hint">Hostname or address of the agent. Use localhost for the built-in local agent.</div>
+                    </div>
+                    <div class="field">
+                        <label for="node-dir">Working directory</label>
+                        <input id="node-dir" @bind="_workingDirectory" @bind:event="oninput" />
+                        <div class="field-hint">Scratch directory the agent writes output to on that host.</div>
+                    </div>
+                    <div class="field">
+                        <label for="node-concurrency">Max concurrency</label>
+                        <input id="node-concurrency" type="number" min="1" @bind="_maxConcurrency" />
+                        <div class="field-hint">Concurrent stage executions this node will accept.</div>
+                    </div>
+                </div>
+
+                @if (_error is not null)
+                {
+                    <div class="banner banner-bad">
+                        <div>@_error</div>
+                    </div>
+                }
+
+                <div class="row" style="margin-top:var(--s3)">
+                    <button class="btn btn-sm btn-primary" @onclick="RegisterAsync" disabled="@_busy">
+                        <Icon Name="plus" /> Register node
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        @if (_nodes.Count == 0)
+        {
+            <div class="card">
+                <div class="empty">
+                    <h3>No nodes registered</h3>
+                    <p>Until a node exists there is nowhere for a step to run. Register the machine
+                       the agent is installed on, then register the tools it holds.</p>
+                </div>
+            </div>
+        }
+
+        @foreach (var node in _nodes)
+        {
+            <div class="card" @key="node.Id">
+                <div class="card-head">
+                    <div class="row wrap">
+                        <h2>@node.Name</h2>
+                        <span class="tag">@node.Address</span>
+                    </div>
+                    <span class="pill @StatusCss(node.Status)">@node.Status</span>
+                </div>
+
+                <div class="card-body">
+                    <div class="grid grid-3">
+                        <div class="stack-sm">
+                            <div class="stat-label">Working directory</div>
+                            <div class="mono">@(string.IsNullOrWhiteSpace(node.WorkingDirectory) ? "not set" : node.WorkingDirectory)</div>
+                        </div>
+                        <div class="stack-sm">
+                            <div class="stat-label">Max concurrency</div>
+                            <div class="mono">@node.MaxConcurrency</div>
+                        </div>
+                        <div class="stack-sm">
+                            <div class="stat-label">Last seen</div>
+                            <div class="mono">@(node.LastSeenAt?.ToString("yyyy-MM-dd HH:mm") ?? "never")</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-head">
+                    <h3>Registered applications</h3>
+                    <span class="tag">@node.Applications.Count</span>
+                </div>
+                <div class="card-body flush">
+                    @if (node.Applications.Count == 0)
+                    {
+                        <div class="empty">
+                            <h3>No applications registered</h3>
+                            <p>No step can be scheduled onto this node until at least one tool is registered on it.</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Tool id</th>
+                                    <th>Executable path</th>
+                                    <th>Version</th>
+                                    <th>Registered at</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var application in node.Applications.OrderBy(a => a.ToolId))
+                                {
+                                    <tr>
+                                        <td class="mono">@application.ToolId</td>
+                                        <td class="mono">@application.ExecutablePath</td>
+                                        <td class="mono">@application.Version</td>
+                                        <td class="muted">@application.RegisteredAt.ToString("yyyy-MM-dd HH:mm")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private List<ExecutionNode> _nodes = [];
+
+    private string _name = string.Empty;
+    private string _address = string.Empty;
+    private string _workingDirectory = string.Empty;
+    private int _maxConcurrency = 2;
+    private string? _error;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _nodes = await Db.Nodes
+            .AsNoTracking()
+            .Include(n => n.Applications)
+            .OrderBy(n => n.Name)
+            .ToListAsync();
+    }
+
+    private async Task RegisterAsync()
+    {
+        _error = null;
+
+        var name = _name.Trim();
+        var address = _address.Trim();
+
+        if (name.Length == 0 || address.Length == 0)
+        {
+            _error = "A node needs both a name and an address.";
+            return;
+        }
+
+        if (_maxConcurrency < 1)
+        {
+            _error = "Max concurrency must be at least one, or the node would accept no work.";
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            // Checked before saving rather than letting the unique index throw: a constraint
+            // violation reaches the operator as an unhandled exception they cannot act on.
+            var lowered = name.ToLowerInvariant();
+            if (await Db.Nodes.AnyAsync(n => n.Name.ToLower() == lowered))
+            {
+                _error = $"A node named '{name}' is already registered.";
+                return;
+            }
+
+            Db.Nodes.Add(new ExecutionNode
+            {
+                Name = name,
+                Address = address,
+                WorkingDirectory = _workingDirectory.Trim(),
+                MaxConcurrency = _maxConcurrency
+            });
+
+            await Db.SaveChangesAsync();
+
+            _name = string.Empty;
+            _address = string.Empty;
+            _workingDirectory = string.Empty;
+            _maxConcurrency = 2;
+
+            await LoadAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// StatusPill maps ExecutionStatus, which a node does not have, so node status is mapped
+    /// onto the same pill classes here to keep the two vocabularies looking consistent.
+    /// </summary>
+    private static string StatusCss(NodeStatus status) => status switch
+    {
+        NodeStatus.Idle => "pill-ok",
+        NodeStatus.Busy => "pill-accent",
+        NodeStatus.Draining => "pill-run",
+        _ => "pill-idle"
+    };
+}

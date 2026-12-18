@@ -1,0 +1,10 @@
+bin/
+obj/
+*.user
+*.db
+*.db-shm
+*.db-wal
+logs/
+sample-output/
+.vs/
+.vscode/

@@ -1,0 +1,360 @@
+@using Conduit.Server.Services.Designer
+
+@* Editor for one step. Every tool parameter gets a row whose binding source can be
+   switched between a literal, an upstream output, a workflow input or the loop item,
+   because which of those is appropriate is the main decision an author makes. *@
+
+@if (Step is null)
+{
+    <div class="designer-panel-body">
+        <p class="muted" style="font-size:12.5px">
+            Select a step to edit it, or add one from the palette.
+        </p>
+        <div class="stack-sm" style="margin-top:var(--s4)">
+            <div class="field">
+                <label>Workflow name</label>
+                <input value="@Model.Name" @onchange="e => Rename(e.Value?.ToString())" />
+            </div>
+            <div class="field">
+                <label>Description</label>
+                <textarea value="@Model.Description"
+                          @onchange="e => Describe(e.Value?.ToString())"></textarea>
+            </div>
+        </div>
+
+        <div class="designer-panel-head" style="margin:var(--s4) calc(-1 * var(--s3)) var(--s3)">Inputs</div>
+        @foreach (var input in Model.Inputs)
+        {
+            <div class="field">
+                <label>@input.Name @(input.Required ? "" : "(optional)")</label>
+                <input value="@input.Default" placeholder="default value"
+                       @onchange="e => SetInputDefault(input, e.Value?.ToString())" />
+                @if (!string.IsNullOrWhiteSpace(input.Description))
+                {
+                    <div class="field-hint">@input.Description</div>
+                }
+            </div>
+        }
+    </div>
+    return;
+}
+
+<div class="designer-panel-body">
+    <div class="field">
+        <label>Step name</label>
+        <input value="@Step.Name" @onchange="e => Set(() => Step.Name = e.Value?.ToString() ?? string.Empty)" />
+    </div>
+
+    <div class="field">
+        <label>Step id</label>
+        <input value="@Step.Id" disabled />
+        <div class="field-hint">Referenced by other steps' bindings, so it is fixed after creation.</div>
+    </div>
+
+    <div class="field">
+        <label>Tool</label>
+        <input value="@(Tool?.Name ?? Step.ToolId)" disabled />
+        @if (Tool is { ArgumentsUndocumented: true })
+        {
+            <div class="field-hint" style="color:var(--warn)">
+                No published CLI reference. Arguments are passed through unchecked.
+            </div>
+        }
+        else if (Tool is { ReferenceUrl.Length: > 0 })
+        {
+            <div class="field-hint">
+                Definition from <a href="@Tool.ReferenceUrl" target="_blank" rel="noopener">published reference</a>.
+            </div>
+        }
+    </div>
+
+    <div class="designer-panel-head" style="margin:var(--s4) calc(-1 * var(--s3)) var(--s3)">Arguments</div>
+
+    @if (Tool is null)
+    {
+        <p class="muted" style="font-size:12.5px">Tool is not registered, so its parameters are unknown.</p>
+    }
+    else if (Tool.Parameters.Count == 0)
+    {
+        <div class="field">
+            <label>Raw arguments</label>
+            <textarea value="@RawArguments()" placeholder="--example value"
+                      @onchange="e => SetRaw(e.Value?.ToString())"></textarea>
+            <div class="field-hint">Appended verbatim. Quote any value containing spaces.</div>
+        </div>
+    }
+    else
+    {
+        @foreach (var parameter in Tool.Parameters)
+        {
+            var arg = ArgumentFor(parameter.Name);
+
+            <div class="field">
+                <label>
+                    @parameter.Name
+                    @if (parameter.Required) { <span style="color:var(--bad)">*</span> }
+                    <span class="tag" style="float:right">@parameter.Flag</span>
+                </label>
+
+                @if (parameter.Kind == ParameterKind.Switch)
+                {
+                    <select value="@arg.Literal" @onchange="e => Set(() => { arg.Kind = BindingKind.Literal; arg.Literal = e.Value?.ToString() ?? string.Empty; })">
+                        <option value="">default (@(parameter.Default ?? "off"))</option>
+                        <option value="true">on</option>
+                        <option value="false">off</option>
+                    </select>
+                }
+                else
+                {
+                    <div class="row" style="gap:var(--s2); align-items:stretch">
+                        <select style="flex:0 0 96px"
+                                value="@arg.Kind"
+                                @onchange="e => ChangeKind(arg, e.Value?.ToString())">
+                            <option value="@BindingKind.Literal">Value</option>
+                            <option value="@BindingKind.WorkflowInput">Input</option>
+                            <option value="@BindingKind.StepOutput">Step</option>
+                            @if (Step.IteratesOverCollection)
+                            {
+                                <option value="@BindingKind.LoopItem">Item</option>
+                            }
+                        </select>
+
+                        @switch (arg.Kind)
+                        {
+                            case BindingKind.Literal:
+                                <input value="@arg.Literal"
+                                       placeholder="@(parameter.Default ?? parameter.Description)"
+                                       @onchange="e => Set(() => arg.Literal = e.Value?.ToString() ?? string.Empty)" />
+                                break;
+
+                            case BindingKind.WorkflowInput:
+                                <select value="@arg.InputName"
+                                        @onchange="e => Set(() => arg.InputName = e.Value?.ToString() ?? string.Empty)">
+                                    <option value="">choose an input…</option>
+                                    @foreach (var input in Model.Inputs)
+                                    {
+                                        <option value="@input.Name">@input.Name</option>
+                                    }
+                                </select>
+                                break;
+
+                            case BindingKind.StepOutput:
+                                <div class="stack-sm" style="flex:1">
+                                    <select value="@arg.SourceStepId"
+                                            @onchange="e => Set(() => { arg.SourceStepId = e.Value?.ToString() ?? string.Empty; arg.SourceOutput = string.Empty; })">
+                                        <option value="">choose a step…</option>
+                                        @foreach (var candidate in Model.Steps.Where(s => s.Id != Step.Id))
+                                        {
+                                            <option value="@candidate.Id">@candidate.Name</option>
+                                        }
+                                    </select>
+                                    <select value="@arg.SourceOutput"
+                                            @onchange="e => Set(() => arg.SourceOutput = e.Value?.ToString() ?? string.Empty)">
+                                        <option value="">choose an output…</option>
+                                        @foreach (var output in OutputsOf(arg.SourceStepId))
+                                        {
+                                            <option value="@output.Name">@output.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                break;
+
+                            case BindingKind.LoopItem:
+                                <input value="the current item" disabled />
+                                break;
+                        }
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(parameter.Description))
+                {
+                    <div class="field-hint">@parameter.Description</div>
+                }
+            </div>
+        }
+    }
+
+    <div class="designer-panel-head" style="margin:var(--s4) calc(-1 * var(--s3)) var(--s3)">Iteration</div>
+
+    <div class="field">
+        <label class="row" style="gap:var(--s2)">
+            <input type="checkbox" style="width:auto" checked="@Step.IteratesOverCollection"
+                   @onchange="e => ToggleForEach((bool?)e.Value == true)" />
+            <span>Run once per item of an upstream collection</span>
+        </label>
+    </div>
+
+    @if (Step.IteratesOverCollection)
+    {
+        <div class="field">
+            <label>Source step</label>
+            <select value="@Step.ForEachStepId"
+                    @onchange="e => Set(() => { Step.ForEachStepId = e.Value?.ToString() ?? string.Empty; Step.ForEachOutput = string.Empty; })">
+                <option value="">choose a step…</option>
+                @foreach (var candidate in Model.Steps.Where(s => s.Id != Step.Id))
+                {
+                    <option value="@candidate.Id">@candidate.Name</option>
+                }
+            </select>
+        </div>
+
+        <div class="field">
+            <label>Collection output</label>
+            <select value="@Step.ForEachOutput"
+                    @onchange="e => Set(() => Step.ForEachOutput = e.Value?.ToString() ?? string.Empty)">
+                <option value="">choose an output…</option>
+                @foreach (var output in OutputsOf(Step.ForEachStepId).Where(o => o.Type == OutputType.Collection))
+                {
+                    <option value="@output.Name">@output.Name</option>
+                }
+            </select>
+            <div class="field-hint">Only collection outputs can be iterated.</div>
+        </div>
+
+        <div class="field">
+            <label>Maximum in parallel</label>
+            <input type="number" min="1" max="64" value="@Step.MaxParallelism"
+                   @onchange="e => Set(() => Step.MaxParallelism = ParseInt(e.Value, 1))" />
+        </div>
+    }
+
+    <div class="designer-panel-head" style="margin:var(--s4) calc(-1 * var(--s3)) var(--s3)">Failure handling</div>
+
+    <div class="field">
+        <label class="row" style="gap:var(--s2)">
+            <input type="checkbox" style="width:auto" checked="@Step.ContinueOnError"
+                   @onchange="e => Set(() => Step.ContinueOnError = (bool?)e.Value == true)" />
+            <span>Continue the run if this step fails</span>
+        </label>
+        <div class="field-hint">One unreadable exhibit then does not abandon the whole batch.</div>
+    </div>
+
+    <div class="field">
+        <label>Attempts</label>
+        <input type="number" min="1" max="10" value="@Step.MaxAttempts"
+               @onchange="e => Set(() => Step.MaxAttempts = ParseInt(e.Value, 1))" />
+    </div>
+
+    <div class="field">
+        <label>Timeout (seconds)</label>
+        <input type="number" min="1" value="@Step.TimeoutSeconds"
+               @onchange="e => Set(() => Step.TimeoutSeconds = ParseInt(e.Value, 3600))" />
+    </div>
+
+    <button class="btn btn-danger btn-sm" style="width:100%; justify-content:center; margin-top:var(--s3)"
+            @onclick="() => Delete.InvokeAsync(Step.Id)">
+        <Icon Name="trash" /> Delete step
+    </button>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DesignerModel Model { get; set; } = new();
+    [Parameter] public DesignerStep? Step { get; set; }
+    [Parameter] public ToolDefinition? Tool { get; set; }
+    [Parameter] public IReadOnlyDictionary<string, ToolDefinition> Tools { get; set; } =
+        new Dictionary<string, ToolDefinition>();
+    [Parameter] public EventCallback Changed { get; set; }
+    [Parameter] public EventCallback<string> Delete { get; set; }
+
+    private DesignerArgument ArgumentFor(string parameterName)
+    {
+        if (Step is null)
+        {
+            return new DesignerArgument();
+        }
+
+        if (!Step.Arguments.TryGetValue(parameterName, out var arg))
+        {
+            arg = new DesignerArgument();
+            Step.Arguments[parameterName] = arg;
+        }
+
+        return arg;
+    }
+
+    private IReadOnlyList<ToolOutput> OutputsOf(string stepId)
+    {
+        var step = Model.Find(stepId);
+        if (step is null || !Tools.TryGetValue(step.ToolId, out var tool))
+        {
+            return [];
+        }
+
+        return tool.Outputs;
+    }
+
+    private string RawArguments() =>
+        Step is not null && Step.Arguments.TryGetValue(CommandGenerator.PassThroughParameter, out var raw)
+            ? raw.Literal
+            : "";
+
+    private async Task SetRaw(string? value)
+    {
+        if (Step is null) { return; }
+
+        Step.Arguments[CommandGenerator.PassThroughParameter] =
+            new DesignerArgument { Kind = BindingKind.Literal, Literal = value ?? string.Empty };
+
+        await Changed.InvokeAsync();
+    }
+
+    private async Task ChangeKind(DesignerArgument arg, string? value)
+    {
+        if (Enum.TryParse<BindingKind>(value, out var kind))
+        {
+            arg.Kind = kind;
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task ToggleForEach(bool enabled)
+    {
+        if (Step is null) { return; }
+
+        Step.IteratesOverCollection = enabled;
+        if (!enabled)
+        {
+            Step.ForEachStepId = "";
+            Step.ForEachOutput = "";
+
+            // Any binding to the loop item is meaningless once iteration is off; leaving
+            // it would fail validation with a message about a step the author just
+            // changed deliberately.
+            foreach (var arg in Step.Arguments.Values.Where(a => a.Kind == BindingKind.LoopItem))
+            {
+                arg.Kind = BindingKind.Literal;
+            }
+        }
+
+        await Changed.InvokeAsync();
+    }
+
+    private async Task Set(Action mutate)
+    {
+        mutate();
+        await Changed.InvokeAsync();
+    }
+
+    private async Task Rename(string? value)
+    {
+        Model.Name = value ?? string.Empty;
+        await Changed.InvokeAsync();
+    }
+
+    private async Task Describe(string? value)
+    {
+        Model.Description = value ?? string.Empty;
+        await Changed.InvokeAsync();
+    }
+
+    private async Task SetInputDefault(DesignerInput input, string? value)
+    {
+        input.Default = value ?? string.Empty;
+        await Changed.InvokeAsync();
+    }
+
+    private static int ParseInt(object? value, int fallback) =>
+        int.TryParse(value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : fallback;
+}

@@ -1,0 +1,240 @@
+@page "/"
+@inject WorkflowStore Store
+@inject RunService Runs
+@inject ConduitDbContext Db
+@inject NavigationManager Nav
+@rendermode InteractiveServer
+
+<PageTitle>Conduit</PageTitle>
+
+<div class="topbar">
+    <div class="topbar-title">
+        <h1>Dashboard</h1>
+        <span class="topbar-sub">Workflow orchestration for forensic command-line tooling</span>
+    </div>
+    <a class="btn btn-sm" href="workflows">All workflows</a>
+</div>
+
+<div class="page">
+    <div class="grid grid-3" style="margin-bottom:var(--s5)">
+        <div class="card stat">
+            <div class="stat-label">Workflows</div>
+            <div class="stat-value">@_workflowCount</div>
+            <div class="stat-note">saved definitions</div>
+        </div>
+        <div class="card stat">
+            <div class="stat-label">Runs recorded</div>
+            <div class="stat-value">@_runCount</div>
+            <div class="stat-note">@_activeCount active now</div>
+        </div>
+        <div class="card stat">
+            <div class="stat-label">Nodes online</div>
+            <div class="stat-value">@_nodesOnline</div>
+            <div class="stat-note">@_appCount tool installations registered</div>
+        </div>
+    </div>
+
+    <div class="grid grid-2" style="margin-bottom:var(--s5)">
+        <div class="card">
+            <div class="card-head"><h2>Start a run</h2></div>
+            <div class="card-body">
+                <div class="field">
+                    <label>Workflow</label>
+                    <select @onchange="OnWorkflowSelected">
+                        @foreach (var workflow in _workflows)
+                        {
+                            <option value="@workflow.Id" selected="@(workflow.Id == _selectedWorkflowId)">
+                                @workflow.Name
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                @foreach (var input in _inputs)
+                {
+                    <div class="field">
+                        <label>@input.Key</label>
+                        <input value="@input.Value" @onchange="e => SetInput(input.Key, e.Value?.ToString())" />
+                    </div>
+                }
+
+                @if (_startError is not null)
+                {
+                    <div class="banner banner-bad" style="margin-bottom:var(--s3)">@_startError</div>
+                }
+
+                <div class="row">
+                    <button class="btn btn-primary" @onclick="() => Start(false)" disabled="@(_selectedWorkflowId is null)">
+                        <Icon Name="play" /> Run
+                    </button>
+                    <button class="btn" @onclick="() => Start(true)" disabled="@(_selectedWorkflowId is null)">
+                        Dry run
+                    </button>
+                    @if (_selectedWorkflowId is not null)
+                    {
+                        <a class="btn btn-ghost" href="@($"designer/{_selectedWorkflowId}")">Edit</a>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h2>What this is</h2></div>
+            <div class="card-body">
+                <p style="margin-top:0">
+                    Conduit turns a workflow drawn on a canvas into the actual command lines needed to drive
+                    forensic tools, runs them in dependency order across registered nodes, and records what
+                    was issued, where, and by which build of each tool.
+                </p>
+                <p class="muted" style="margin-bottom:0">
+                    The command generator is a pure function, so the commands shown by
+                    <strong>Preview commands</strong> in the designer are produced by the same code path that
+                    executes them — an operator approving a run is looking at what will really be issued,
+                    not at a separate preview that can drift.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head">
+            <h2>Recent runs</h2>
+            <a class="btn btn-sm btn-ghost" href="runs">View all</a>
+        </div>
+        <div class="card-body flush">
+            @if (_recent.Count == 0)
+            {
+                <div class="empty">
+                    <h3>Nothing has run yet</h3>
+                    <p>Start one above, or open a workflow in the designer and preview its commands first.</p>
+                </div>
+            }
+            else
+            {
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Workflow</th><th>Status</th><th>Stages</th>
+                            <th>Duration</th><th>Queued</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var run in _recent.Take(8))
+                    {
+                        <tr>
+                            <td>
+                                @run.WorkflowName
+                                @if (run.DryRun) { <span class="tag">dry</span> }
+                            </td>
+                            <td><StatusPill Status="run.Status" /></td>
+                            <td class="muted">@StageSummary(run)</td>
+                            <td class="mono">@Humanize.Duration(run.Duration)</td>
+                            <td class="muted">@run.QueuedAt.LocalDateTime.ToString("MMM d, HH:mm")</td>
+                            <td><a href="@($"runs/{run.Id}")">Open</a></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<Conduit.Data.StoredWorkflow> _workflows = [];
+    private IReadOnlyList<WorkflowRun> _recent = [];
+    private readonly Dictionary<string, string> _inputs = [];
+
+    private string? _selectedWorkflowId;
+    private string? _startError;
+    private int _workflowCount, _runCount, _activeCount, _nodesOnline, _appCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _workflows = await Store.ListAsync();
+        _workflowCount = _workflows.Count;
+
+        _recent = await Runs.RecentAsync(25);
+        _runCount = await Db.Runs.CountAsync();
+        _activeCount = Runs.LiveRuns.Count;
+
+        _nodesOnline = await Db.Nodes.CountAsync(n => n.Status != NodeStatus.Offline);
+        _appCount = await Db.Applications.CountAsync();
+
+        if (_workflows.Count > 0)
+        {
+            await SelectWorkflow(_workflows[0].Id);
+        }
+    }
+
+    private async Task OnWorkflowSelected(ChangeEventArgs e) =>
+        await SelectWorkflow(e.Value?.ToString());
+
+    private async Task SelectWorkflow(string? id)
+    {
+        _selectedWorkflowId = id;
+        _inputs.Clear();
+        _startError = null;
+
+        if (id is null)
+        {
+            return;
+        }
+
+        // Prefill from the definition's declared defaults so the common case is one click.
+        var definition = await Store.GetAsync(id);
+        if (definition is null)
+        {
+            return;
+        }
+
+        foreach (var input in definition.Inputs)
+        {
+            _inputs[input.Name] = input.Default ?? string.Empty;
+        }
+    }
+
+    private void SetInput(string name, string? value) => _inputs[name] = value ?? string.Empty;
+
+    private async Task Start(bool dryRun)
+    {
+        if (_selectedWorkflowId is null)
+        {
+            return;
+        }
+
+        _startError = null;
+
+        var definition = await Store.GetAsync(_selectedWorkflowId);
+        if (definition is null)
+        {
+            _startError = "That workflow no longer exists.";
+            return;
+        }
+
+        var missing = definition.Inputs
+            .Where(i => i.Required && string.IsNullOrWhiteSpace(_inputs.GetValueOrDefault(i.Name)))
+            .Select(i => i.Name)
+            .ToList();
+
+        if (missing.Count > 0 && !dryRun)
+        {
+            _startError = $"Supply a value for: {string.Join(", ", missing)}.";
+            return;
+        }
+
+        var runId = await Runs.StartAsync(
+            definition.Id,
+            definition.Name,
+            new Dictionary<string, string>(_inputs),
+            dryRun,
+            caseNumber: null,
+            startedBy: "dashboard");
+
+        Nav.NavigateTo($"/runs/{runId}");
+    }
+
+    private static string StageSummary(WorkflowRun run) =>
+        run.Steps.Count == 0 ? "—" : $"{run.Steps.Select(s => s.Stage).Distinct().Count()} stages, {run.Steps.Count} invocations";
+
+}

@@ -1,0 +1,15 @@
+@inject IJSRuntime Js
+
+<button class="btn btn-ghost btn-sm" style="width:100%" @onclick="ToggleAsync" title="Switch theme">
+    @(_dark ? "◑ Dark" : "◐ Light")
+</button>
+
+@code {
+    private bool _dark = true;
+
+    private async Task ToggleAsync()
+    {
+        _dark = !_dark;
+        await Js.InvokeVoidAsync("conduitTheme.set", _dark ? "dark" : "light");
+    }
+}

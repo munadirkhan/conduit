@@ -1,0 +1,149 @@
+@page "/workflows"
+@using Conduit.Server.Services.Designer
+@inject WorkflowStore Store
+@inject ToolRegistry Registry
+@inject NavigationManager Nav
+@rendermode InteractiveServer
+
+<PageTitle>Workflows — Conduit</PageTitle>
+
+<div class="topbar">
+    <div class="topbar-title">
+        <h1>Workflows</h1>
+        <span class="topbar-sub">@_workflows.Count saved</span>
+    </div>
+    <button class="btn btn-sm btn-primary" @onclick="Create"><Icon Name="plus" /> New workflow</button>
+</div>
+
+<div class="page page-narrow">
+    @if (_workflows.Count == 0)
+    {
+        <div class="card"><div class="empty">
+            <h3>No workflows yet</h3>
+            <p>Create one, then drag tools onto the canvas and connect them.</p>
+        </div></div>
+    }
+    else
+    {
+        <div class="stack">
+            @foreach (var workflow in _workflows)
+            {
+                var summary = _summaries.GetValueOrDefault(workflow.Id);
+
+                <div class="card">
+                    <div class="card-head">
+                        <div>
+                            <h2>@workflow.Name</h2>
+                            <div class="faint" style="font-size:12px">@workflow.Id · revision @workflow.Revision</div>
+                        </div>
+                        <div class="row">
+                            @if (summary is { IsValid: false })
+                            {
+                                <span class="pill pill-bad">@summary.ErrorCount issues</span>
+                            }
+                            else if (summary is not null)
+                            {
+                                <span class="pill pill-ok">Valid</span>
+                            }
+                            <a class="btn btn-sm" href="@($"designer/{workflow.Id}")">Open designer</a>
+                            <button class="btn btn-sm btn-danger" @onclick="() => Delete(workflow.Id)">
+                                <Icon Name="trash" />
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <p style="margin:0 0 var(--s3)">@workflow.Description</p>
+                        @if (summary is not null)
+                        {
+                            <div class="row wrap" style="gap:var(--s2)">
+                                <span class="tag">@summary.StepCount steps</span>
+                                <span class="tag">@summary.StageCount stages</span>
+                                @foreach (var tool in summary.Tools)
+                                {
+                                    <span class="tag">@tool</span>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<Conduit.Data.StoredWorkflow> _workflows = [];
+    private readonly Dictionary<string, Summary> _summaries = [];
+
+    private sealed record Summary(int StepCount, int StageCount, bool IsValid, int ErrorCount, IReadOnlyList<string> Tools);
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        _workflows = await Store.ListAsync();
+        _summaries.Clear();
+
+        var planner = new ExecutionPlanner();
+        var validator = new WorkflowValidator();
+
+        foreach (var stored in _workflows)
+        {
+            // A definition saved before a schema change can fail to deserialise. Showing
+            // the row without a summary is better than failing the whole page.
+            try
+            {
+                var definition = WorkflowStore.Deserialize(stored);
+                var plan = planner.Plan(definition);
+                var validation = validator.Validate(definition, Registry.Tools);
+
+                _summaries[stored.Id] = new Summary(
+                    definition.Steps.Count,
+                    plan.StageCount,
+                    validation.IsValid,
+                    validation.Errors.Count(),
+                    [.. definition.Steps.Select(s => Registry.Find(s.ToolId)?.Name ?? s.ToolId).Distinct()]);
+            }
+            catch (InvalidOperationException)
+            {
+                // Left without a summary; the row still renders.
+            }
+        }
+    }
+
+    private async Task Create()
+    {
+        var id = $"workflow-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}";
+
+        await Store.SaveAsync(new WorkflowDefinition
+        {
+            Id = id,
+            Name = "Untitled workflow",
+            Description = "Describe what this workflow does.",
+            Inputs =
+            [
+                new WorkflowInput
+                {
+                    Name = "evidencePath",
+                    Description = "Folder holding the exhibit's files.",
+                    Required = true
+                },
+                new WorkflowInput
+                {
+                    Name = "outputDir",
+                    Description = "Where manifests and reports are written.",
+                    Default = @"C:\conduit-output",
+                    Required = true
+                }
+            ]
+        });
+
+        Nav.NavigateTo($"/designer/{id}");
+    }
+
+    private async Task Delete(string id)
+    {
+        await Store.DeleteAsync(id);
+        await Load();
+    }
+}

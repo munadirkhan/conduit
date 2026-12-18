@@ -1,0 +1,74 @@
+@page "/runs"
+@inject RunService RunHistory
+@rendermode InteractiveServer
+
+<PageTitle>Runs — Conduit</PageTitle>
+
+<div class="topbar">
+    <div class="topbar-title">
+        <h1>Runs</h1>
+        <span class="topbar-sub">@_runs.Count most recent</span>
+    </div>
+    <button class="btn btn-sm" @onclick="Refresh">Refresh</button>
+</div>
+
+<div class="page">
+    <div class="card">
+        <div class="card-body flush">
+            @if (_runs.Count == 0)
+            {
+                <div class="empty">
+                    <h3>No runs recorded</h3>
+                    <p>Start one from the dashboard or from a workflow in the designer.</p>
+                </div>
+            }
+            else
+            {
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Workflow</th><th>Status</th><th>Invocations</th><th>Failed</th>
+                            <th>Duration</th><th>Queued</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var run in _runs)
+                    {
+                        var failed = run.Steps.Count(s => s.Status == ExecutionStatus.Failed);
+
+                        <tr>
+                            <td>
+                                @run.WorkflowName
+                                @if (run.DryRun) { <span class="tag">dry</span> }
+                            </td>
+                            <td><StatusPill Status="run.Status" /></td>
+                            <td class="mono">@run.Steps.Count</td>
+                            <td class="mono">
+                                @if (failed > 0)
+                                {
+                                    <span style="color:var(--bad)">@failed</span>
+                                }
+                                else
+                                {
+                                    <span class="faint">0</span>
+                                }
+                            </td>
+                            <td class="mono">@Humanize.Duration(run.Duration)</td>
+                            <td class="muted">@run.QueuedAt.LocalDateTime.ToString("MMM d, HH:mm:ss")</td>
+                            <td><a href="@($"runs/{run.Id}")">Open</a></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<WorkflowRun> _runs = [];
+
+    protected override async Task OnInitializedAsync() => await Refresh();
+
+    private async Task Refresh() => _runs = await RunHistory.RecentAsync(100);
+}
