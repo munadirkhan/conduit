@@ -1,0 +1,371 @@
+@page "/designer/{WorkflowId}"
+@using Conduit.Server.Services.Designer
+@inject WorkflowStore Store
+@inject ToolRegistry Registry
+@inject RunService Runs
+@inject NavigationManager Nav
+@rendermode InteractiveServer
+
+<PageTitle>@(_model?.Name ?? "Designer") — Conduit</PageTitle>
+
+<div class="topbar">
+    <div class="topbar-title">
+        <a href="workflows" class="btn btn-ghost btn-sm"><Icon Name="back" /></a>
+        <h1>@(_model?.Name ?? "Loading…")</h1>
+        @if (_dirty)
+        {
+            <span class="pill pill-run">Unsaved</span>
+        }
+    </div>
+
+    <div class="row wrap">
+        @if (_canvas?.SelectedEdge is { } edge)
+        {
+            <span class="tag">@edge.FromStepId → @edge.ToStepId</span>
+            <button class="btn btn-sm" @onclick="CycleEdge">Condition: @edge.Condition</button>
+            <button class="btn btn-sm btn-danger" @onclick="DeleteEdge"><Icon Name="trash" /></button>
+        }
+        <button class="btn btn-sm" @onclick="Validate" disabled="@(_model is null)">
+            <Icon Name="check" /> Validate
+        </button>
+        <button class="btn btn-sm" @onclick="DryRun" disabled="@(_model is null || _busy)">
+            Preview commands
+        </button>
+        <button class="btn btn-sm" @onclick="Save" disabled="@(_model is null || _busy)">Save</button>
+        <button class="btn btn-sm btn-primary" @onclick="StartRun" disabled="@(_model is null || _busy)">
+            <Icon Name="play" /> Run
+        </button>
+    </div>
+</div>
+
+@if (_model is null)
+{
+    <div class="page"><p class="muted">Loading workflow…</p></div>
+}
+else
+{
+    <div class="designer">
+        <div class="designer-panel">
+            <div class="designer-panel-head">Tool palette</div>
+            <div class="designer-panel-body">
+                @foreach (var tool in Registry.Tools.Values.OrderBy(t => t.Vendor).ThenBy(t => t.Name))
+                {
+                    <button class="palette-tool" @onclick="() => AddStep(tool)">
+                        <span class="name">@tool.Name</span>
+                        <span class="vendor">@(string.IsNullOrEmpty(tool.Vendor) ? "—" : tool.Vendor)</span>
+                    </button>
+                }
+            </div>
+
+            <div class="designer-panel-head">Steps</div>
+            @foreach (var step in _model.Steps)
+            {
+                <div class="step-row">
+                    <a href="javascript:void(0)" @onclick="() => Select(step.Id)">@step.Name</a>
+                    <span class="tag">@StageOf(step.Id)</span>
+                </div>
+            }
+
+            @if (_validation is not null)
+            {
+                <div class="designer-panel-head">
+                    Validation
+                    @if (_validation.IsValid)
+                    {
+                        <span class="pill pill-ok" style="float:right">Valid</span>
+                    }
+                </div>
+                <div class="designer-panel-body">
+                    @if (_validation.Issues.Count == 0)
+                    {
+                        <p class="muted" style="font-size:12.5px">No problems found.</p>
+                    }
+                    @foreach (var issue in _validation.Issues)
+                    {
+                        <div class="issue @(issue.Severity == ValidationSeverity.Error ? "issue-error" : "issue-warning")"
+                             @onclick="() => Select(issue.StepId)">
+                            <span class="issue-code">@issue.Code</span>
+                            <span>@issue.Message</span>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <WorkflowCanvas @ref="_canvas"
+                        Model="_model"
+                        Tools="Registry.Tools"
+                        Issues="_validation?.Issues ?? []"
+                        SelectedStepId="_selectedId"
+                        SelectedStepIdChanged="OnSelectionChanged"
+                        Changed="MarkDirty" />
+
+        <div class="designer-panel">
+            <div class="designer-panel-head">@(_selectedId is null ? "Workflow" : "Step")</div>
+            <StepInspector Model="_model"
+                           Step="SelectedStep"
+                           Tool="SelectedTool"
+                           Tools="Registry.Tools"
+                           Changed="MarkDirty"
+                           Delete="DeleteStep" />
+        </div>
+    </div>
+}
+
+@if (_preview is not null)
+{
+    @* Clicking the backdrop closes it; stopPropagation on the card keeps a click
+       inside the panel from doing the same. *@
+    <div class="overlay" @onclick="ClosePreview">
+        <div class="card" @onclick:stopPropagation="true">
+            <div class="card-head">
+                <h2>Generated commands</h2>
+                <button class="btn btn-sm btn-ghost" @onclick="ClosePreview">Close</button>
+            </div>
+            <div class="card-body">
+                <div class="banner banner-info" style="margin-bottom:var(--s4)">
+                    These are produced by the same generator the executor uses, so what is shown here is
+                    what would be issued. Every step is shown, including both sides of a branch, because which branch
+                    a real run takes depends on an exit code that does not exist yet. Values only
+                    known at run time appear as
+                    <span class="tag">&lt;placeholders&gt;</span>.
+                </div>
+
+                @foreach (var exec in _preview.Steps.OrderBy(s => s.Stage).ThenBy(s => s.StepId))
+                {
+                    <div style="margin-bottom:var(--s4)">
+                        <div class="row" style="margin-bottom:var(--s2)">
+                            <strong>@exec.StepName</strong>
+                            <span class="tag">stage @exec.Stage</span>
+                            @if (exec.LoopIndex is not null)
+                            {
+                                <span class="tag">@exec.LoopItem</span>
+                            }
+                        </div>
+                        @if (string.IsNullOrWhiteSpace(exec.CommandLine))
+                        {
+                            <div class="banner banner-warn">
+                                No command generated. @(exec.Stderr is { Length: > 0 } ? exec.Stderr : exec.SkipReason)
+                            </div>
+                        }
+                        else
+                        {
+                            <CommandBlock Command="@exec.CommandLine" />
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string WorkflowId { get; set; } = string.Empty;
+
+    private DesignerModel? _model;
+    private WorkflowCanvas? _canvas;
+    private ValidationResult? _validation;
+    private WorkflowRun? _preview;
+    private ExecutionPlan? _plan;
+    private string? _selectedId;
+    private bool _dirty;
+    private bool _busy;
+
+    private DesignerStep? SelectedStep => _selectedId is null ? null : _model?.Find(_selectedId);
+
+    private ToolDefinition? SelectedTool =>
+        SelectedStep is { } step ? Registry.Find(step.ToolId) : null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var definition = await Store.GetAsync(WorkflowId);
+        _model = definition is null ? null : DesignerModel.FromDefinition(definition);
+        _selectedId = null;
+        _dirty = false;
+        Replan();
+    }
+
+    private void MarkDirty()
+    {
+        _dirty = true;
+        Replan();
+    }
+
+    private void Replan()
+    {
+        if (_model is null) { return; }
+        _plan = new ExecutionPlanner().Plan(_model.ToDefinition());
+    }
+
+    private string StageOf(string stepId)
+    {
+        var planned = _plan?.Steps.FirstOrDefault(p => p.Step.Id == stepId);
+        return planned is null ? "—" : $"stage {planned.Stage}";
+    }
+
+    private void OnSelectionChanged(string? id) => _selectedId = id;
+
+    private void Select(string? id)
+    {
+        if (id is not null) { _selectedId = id; }
+    }
+
+    private void Validate()
+    {
+        if (_model is null) { return; }
+        _validation = new WorkflowValidator().Validate(_model.ToDefinition(), Registry.Tools);
+    }
+
+    private void AddStep(ToolDefinition tool)
+    {
+        if (_model is null) { return; }
+
+        // Place new steps down the left edge rather than stacked on each other.
+        var y = 60 + _model.Steps.Count % 6 * 110;
+        var x = 60 + _model.Steps.Count / 6 * 260;
+
+        var step = new DesignerStep
+        {
+            Id = _model.NextStepId(tool.Id),
+            Name = tool.Name,
+            ToolId = tool.Id,
+            X = x,
+            Y = y
+        };
+
+        _model.Steps.Add(step);
+        _selectedId = step.Id;
+        MarkDirty();
+    }
+
+    private void DeleteStep(string stepId)
+    {
+        if (_model is null) { return; }
+
+        _model.Steps.RemoveAll(s => s.Id == stepId);
+        _model.Edges.RemoveAll(e => e.FromStepId == stepId || e.ToStepId == stepId);
+
+        // Clear bindings that pointed at the deleted step, so the author is not left
+        // with a workflow that fails validation for a step that no longer exists.
+        foreach (var step in _model.Steps)
+        {
+            foreach (var arg in step.Arguments.Values
+                         .Where(a => a.Kind == BindingKind.StepOutput && a.SourceStepId == stepId))
+            {
+                arg.Kind = BindingKind.Literal;
+                arg.SourceStepId = string.Empty;
+                arg.SourceOutput = string.Empty;
+            }
+
+            if (step.ForEachStepId == stepId)
+            {
+                step.IteratesOverCollection = false;
+                step.ForEachStepId = string.Empty;
+                step.ForEachOutput = string.Empty;
+            }
+        }
+
+        if (_selectedId == stepId) { _selectedId = null; }
+        MarkDirty();
+    }
+
+    private async Task CycleEdge()
+    {
+        if (_canvas is not null) { await _canvas.CycleSelectedEdgeConditionAsync(); }
+    }
+
+    private async Task DeleteEdge()
+    {
+        if (_canvas is not null) { await _canvas.DeleteSelectedEdgeAsync(); }
+    }
+
+    private async Task Save()
+    {
+        if (_model is null) { return; }
+
+        _busy = true;
+        try
+        {
+            Validate();
+            await Store.SaveAsync(_model.ToDefinition());
+            _dirty = false;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    /// <summary>
+    /// Generates every command the workflow would issue without running any of them.
+    /// Executed in process rather than queued, because the operator is waiting on the
+    /// answer and nothing is being launched.
+    /// </summary>
+    private void ClosePreview() => _preview = null;
+
+    private async Task DryRun()
+    {
+        if (_model is null) { return; }
+
+        _busy = true;
+        try
+        {
+            Validate();
+
+            var executor = new WorkflowExecutor(Registry, new ProcessRunner());
+            _preview = await executor.ExecuteAsync(new ExecutionRequest
+            {
+                Workflow = _model.ToDefinition(),
+                Nodes = [],
+                // An input with no default stands in as <name>. Without this the
+                // generator sees an unbound required parameter and refuses, which would
+                // make the preview useless in exactly the case an author needs it: while
+                // the workflow is still being written and no real values exist yet.
+                Inputs = _model.Inputs.ToDictionary(
+                    i => i.Name,
+                    i => string.IsNullOrWhiteSpace(i.Default) ? $"<{i.Name}>" : i.Default),
+                DryRun = true,
+                StartedBy = "designer"
+            });
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task StartRun()
+    {
+        if (_model is null) { return; }
+
+        _busy = true;
+        try
+        {
+            Validate();
+            if (_validation is { IsValid: false })
+            {
+                return;
+            }
+
+            if (_dirty)
+            {
+                await Store.SaveAsync(_model.ToDefinition());
+                _dirty = false;
+            }
+
+            var runId = await Runs.StartAsync(
+                _model.Id,
+                _model.Name,
+                _model.Inputs.ToDictionary(i => i.Name, i => i.Default),
+                dryRun: false,
+                caseNumber: null,
+                startedBy: "designer");
+
+            Nav.NavigateTo($"/runs/{runId}");
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

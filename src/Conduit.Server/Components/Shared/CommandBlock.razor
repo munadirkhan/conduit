@@ -1,0 +1,66 @@
+@* Renders a generated command with the executable, flags and values distinguished.
+   Operators read these to decide whether to approve a run, so the structure has to be
+   scannable rather than one undifferentiated line. *@
+
+<div class="cmd">@foreach (var token in Tokens())
+    {
+        <span class="@token.Css">@token.Text</span>
+    }</div>
+
+@code {
+    [Parameter, EditorRequired] public string Command { get; set; } = "";
+
+    private record Token(string Text, string Css);
+
+    private IEnumerable<Token> Tokens()
+    {
+        var parts = Split(Command).ToList();
+
+        for (var i = 0; i < parts.Count; i++)
+        {
+            // The separator belongs inside the span. Razor discards a whitespace-only
+            // markup block between elements, so emitting it as its own node silently
+            // produced one run-together string.
+            var part = i < parts.Count - 1 ? parts[i] + " " : parts[i];
+
+            if (i == 0)
+            {
+                yield return new Token(part, "cmd-exe");
+            }
+            else if (part.StartsWith('-') || part.StartsWith('/'))
+            {
+                yield return new Token(part, "cmd-flag");
+            }
+            else
+            {
+                yield return new Token(part, "cmd-val");
+            }
+        }
+    }
+
+    /// <summary>Splits on spaces while keeping a quoted run together.</summary>
+    private static IEnumerable<string> Split(string value)
+    {
+        var current = new System.Text.StringBuilder();
+        var quoted = false;
+
+        foreach (var ch in value)
+        {
+            if (ch == '"')
+            {
+                quoted = !quoted;
+                current.Append(ch);
+            }
+            else if (ch == ' ' && !quoted)
+            {
+                if (current.Length > 0) { yield return current.ToString(); current.Clear(); }
+            }
+            else
+            {
+                current.Append(ch);
+            }
+        }
+
+        if (current.Length > 0) { yield return current.ToString(); }
+    }
+}

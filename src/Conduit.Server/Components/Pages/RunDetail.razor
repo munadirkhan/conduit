@@ -1,0 +1,301 @@
+@page "/runs/{RunId:guid}"
+@implements IDisposable
+@inject RunService Runs
+@inject RunBroadcaster Broadcaster
+@inject ToolRegistry Registry
+@rendermode InteractiveServer
+
+@* Live view of one run. Updates arrive from the broadcaster as the executor raises them,
+   so nothing here polls. *@
+
+<PageTitle>Run @(_run?.WorkflowName ?? "") — Conduit</PageTitle>
+
+<div class="topbar">
+    <div class="topbar-title">
+        <a href="runs" class="btn btn-ghost btn-sm"><Icon Name="back" /></a>
+        <h1>@(_run?.WorkflowName ?? "Run")</h1>
+        @if (_run is not null)
+        {
+            <StatusPill Status="_run.Status" />
+            @if (_run.DryRun)
+            {
+                <span class="pill pill-accent">Dry run</span>
+            }
+        }
+    </div>
+    <div class="row">
+        @if (_run is { Status: ExecutionStatus.Running or ExecutionStatus.Pending })
+        {
+            <button class="btn btn-sm btn-danger" @onclick="Cancel">Cancel run</button>
+        }
+        <a class="btn btn-sm" href="@($"designer/{_run?.WorkflowId}")">Open in designer</a>
+    </div>
+</div>
+
+<div class="page">
+    @if (_run is null)
+    {
+        <div class="empty">
+            <h3>Run not found</h3>
+            <p>It may have been removed, or the id is wrong.</p>
+        </div>
+    }
+    else
+    {
+        <div class="grid grid-3" style="margin-bottom:var(--s5)">
+            <div class="card stat">
+                <div class="stat-label">Status</div>
+                <div class="stat-value" style="font-size:20px">@_run.Status</div>
+                <div class="stat-note">@(_run.FailureReason ?? "—")</div>
+            </div>
+            <div class="card stat">
+                <div class="stat-label">Duration</div>
+                <div class="stat-value" style="font-size:20px">@Humanize.Duration(_run.Duration)</div>
+                <div class="stat-note">queued @_run.QueuedAt.LocalDateTime.ToString("HH:mm:ss")</div>
+            </div>
+            <div class="card stat">
+                <div class="stat-label">Invocations</div>
+                <div class="stat-value" style="font-size:20px">@_run.Steps.Count</div>
+                <div class="stat-note">
+                    @_run.Steps.Count(s => s.Status == ExecutionStatus.Succeeded) succeeded,
+                    @_run.Steps.Count(s => s.Status == ExecutionStatus.Failed) failed
+                </div>
+            </div>
+        </div>
+
+        @if (_run.Inputs.Count > 0)
+        {
+            <div class="card" style="margin-bottom:var(--s5)">
+                <div class="card-head"><h2>Inputs</h2></div>
+                <div class="card-body flush">
+                    <table>
+                        <thead><tr><th>Name</th><th>Value</th></tr></thead>
+                        <tbody>
+                        @foreach (var input in _run.Inputs)
+                        {
+                            <tr><td class="mono">@input.Key</td><td class="mono">@input.Value</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        <div class="timeline">
+            @foreach (var stage in _run.Steps.GroupBy(s => s.Stage).OrderBy(g => g.Key))
+            {
+                var worst = StageStatus(stage);
+
+                <div class="timeline-stage @StageCss(worst)">
+                    <div class="timeline-dot"></div>
+                    <div class="timeline-label">Stage @stage.Key</div>
+
+                    @foreach (var exec in stage.OrderBy(s => s.StepId).ThenBy(s => s.LoopIndex ?? -1))
+                    {
+                        var open = _expanded.Contains(exec.Key);
+
+                        <div class="exec">
+                            <div class="exec-head" @onclick="() => Toggle(exec.Key)">
+                                <StatusPill Status="exec.Status" />
+                                <span class="exec-name">@exec.StepName</span>
+                                @if (exec.LoopIndex is { } index)
+                                {
+                                    <span class="tag">item @index</span>
+                                }
+                                <span class="spacer"></span>
+                                @* Not named 'code': Razor reads '@code' as the directive. *@
+                                @if (exec.ExitCode is { } exitCode)
+                                {
+                                    <span class="exec-meta">exit @exitCode</span>
+                                }
+                                @if (exec.Attempt > 1)
+                                {
+                                    <span class="tag">attempt @exec.Attempt</span>
+                                }
+                                <span class="exec-meta">@Humanize.Duration(exec.Duration)</span>
+                            </div>
+
+                            @if (open)
+                            {
+                                <div class="exec-body">
+                                    @if (!string.IsNullOrWhiteSpace(exec.SkipReason))
+                                    {
+                                        <div class="banner banner-warn" style="margin-bottom:var(--s3)">
+                                            @exec.SkipReason
+                                        </div>
+                                    }
+
+                                    @if (!string.IsNullOrWhiteSpace(exec.CommandLine))
+                                    {
+                                        <div class="stat-label" style="margin-bottom:4px">Command issued</div>
+                                        <CommandBlock Command="@exec.CommandLine" />
+                                    }
+
+                                    <div class="row wrap" style="margin:var(--s3) 0; gap:var(--s4)">
+                                        <div>
+                                            <div class="stat-label">Node</div>
+                                            <div class="mono">@exec.NodeName</div>
+                                        </div>
+                                        <div>
+                                            <div class="stat-label">Tool version</div>
+                                            <div class="mono">@exec.ApplicationVersion</div>
+                                        </div>
+                                        <div>
+                                            <div class="stat-label">Tool</div>
+                                            <div class="mono">@exec.ToolId</div>
+                                        </div>
+                                    </div>
+
+                                    @if (LiveOutput(exec.Key) is { Count: > 0 } live)
+                                    {
+                                        <div class="stat-label" style="margin-bottom:4px">Live output</div>
+                                        <div class="console">@foreach (var line in live)
+                                            {
+                                                <div class="@(line.IsError ? "err" : null)">@line.Text</div>
+                                            }</div>
+                                    }
+                                    else
+                                    {
+                                        @if (!string.IsNullOrWhiteSpace(exec.Stdout))
+                                        {
+                                            <div class="stat-label" style="margin-bottom:4px">Standard output</div>
+                                            <div class="console">@exec.Stdout</div>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(exec.Stderr))
+                                        {
+                                            <div class="stat-label" style="margin:var(--s3) 0 4px">Standard error</div>
+                                            <div class="console err">@exec.Stderr</div>
+                                        }
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        @if (_run.Steps.Count == 0)
+        {
+            <div class="empty">
+                <h3>Waiting for the first stage</h3>
+                <p>The run is queued. Steps appear here as the worker picks it up.</p>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public Guid RunId { get; set; }
+
+    private WorkflowRun? _run;
+    private readonly HashSet<string> _expanded = [];
+    private readonly Dictionary<string, List<ProcessOutputLine>> _output = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _run = await Runs.GetAsync(RunId);
+    }
+
+    protected override void OnInitialized()
+    {
+        Broadcaster.RunChanged += OnRunChanged;
+        Broadcaster.StepChanged += OnStepChanged;
+        Broadcaster.OutputReceived += OnOutput;
+    }
+
+    // Unsubscribing matters: the broadcaster is a singleton, so a handler left attached
+    // keeps this component — and the whole circuit behind it — alive for the lifetime of
+    // the process.
+    public void Dispose()
+    {
+        Broadcaster.RunChanged -= OnRunChanged;
+        Broadcaster.StepChanged -= OnStepChanged;
+        Broadcaster.OutputReceived -= OnOutput;
+    }
+
+    private void OnRunChanged(WorkflowRun run)
+    {
+        if (run.Id != RunId) { return; }
+
+        _run = run;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void OnStepChanged(WorkflowRun run, StepExecution step)
+    {
+        if (run.Id != RunId) { return; }
+
+        _run = run;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void OnOutput(Guid runId, string stepKey, ProcessOutputLine line)
+    {
+        if (runId != RunId) { return; }
+
+        lock (_output)
+        {
+            if (!_output.TryGetValue(stepKey, out var lines))
+            {
+                lines = [];
+                _output[stepKey] = lines;
+            }
+
+            // Keep only a tail: a chatty tool can emit far more than anyone will read,
+            // and holding all of it in a circuit is how a Blazor Server app runs out of
+            // memory on a long run.
+            lines.Add(line);
+            if (lines.Count > 400)
+            {
+                lines.RemoveRange(0, lines.Count - 400);
+            }
+        }
+
+        if (_expanded.Contains(stepKey))
+        {
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private IReadOnlyList<ProcessOutputLine> LiveOutput(string key)
+    {
+        lock (_output)
+        {
+            return _output.TryGetValue(key, out var lines) ? [.. lines] : [];
+        }
+    }
+
+    private void Toggle(string key)
+    {
+        if (!_expanded.Remove(key))
+        {
+            _expanded.Add(key);
+        }
+    }
+
+    private void Cancel()
+    {
+        Runs.Cancel(RunId);
+    }
+
+    private static ExecutionStatus StageStatus(IEnumerable<StepExecution> stage)
+    {
+        var all = stage.ToList();
+
+        if (all.Any(s => s.Status == ExecutionStatus.Failed)) { return ExecutionStatus.Failed; }
+        if (all.Any(s => s.Status == ExecutionStatus.Running)) { return ExecutionStatus.Running; }
+        if (all.All(s => s.Status == ExecutionStatus.Succeeded)) { return ExecutionStatus.Succeeded; }
+
+        return ExecutionStatus.Pending;
+    }
+
+    private static string StageCss(ExecutionStatus status) => status switch
+    {
+        ExecutionStatus.Succeeded => "ok",
+        ExecutionStatus.Failed => "bad",
+        ExecutionStatus.Running => "run",
+        _ => string.Empty
+    };
+
+}

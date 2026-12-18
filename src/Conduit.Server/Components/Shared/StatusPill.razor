@@ -1,0 +1,28 @@
+@* One place that maps a status to a colour, so the dashboard, the run list and the
+   designer can never disagree about what "failed" looks like. *@
+
+<span class="pill @CssClass">@Label</span>
+
+@code {
+    [Parameter, EditorRequired] public ExecutionStatus Status { get; set; }
+    [Parameter] public string? Override { get; set; }
+
+    private string Label => Override ?? Status switch
+    {
+        ExecutionStatus.Succeeded => "Succeeded",
+        ExecutionStatus.Failed => "Failed",
+        ExecutionStatus.Running => "Running",
+        ExecutionStatus.Skipped => "Skipped",
+        ExecutionStatus.Cancelled => "Cancelled",
+        _ => "Pending"
+    };
+
+    private string CssClass => Status switch
+    {
+        ExecutionStatus.Succeeded => "pill-ok",
+        ExecutionStatus.Failed => "pill-bad",
+        ExecutionStatus.Running => "pill-run",
+        ExecutionStatus.Cancelled => "pill-bad",
+        _ => "pill-idle"
+    };
+}

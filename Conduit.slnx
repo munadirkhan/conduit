@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Conduit.Core/Conduit.Core.csproj" />
+    <Project Path="src/Conduit.Data/Conduit.Data.csproj" />
+    <Project Path="src/Conduit.Engine/Conduit.Engine.csproj" />
+    <Project Path="src/Conduit.Server/Conduit.Server.csproj" />
+    <Project Path="src/Conduit.Triage/Conduit.Triage.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Conduit.Engine.Tests/Conduit.Engine.Tests.csproj" />
+  </Folder>
+</Solution>

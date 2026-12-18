@@ -1,0 +1,366 @@
+@using Conduit.Server.Services.Designer
+@inject IJSRuntime Js
+
+@* The workflow graph, drawn as SVG.
+
+   Dragging is handled in C# off pointer events rather than in JavaScript. On a Blazor
+   Server circuit each pointermove is a round trip, which is comfortable over a loopback
+   connection and would not be over a WAN; the mitigation, if this were ever hosted
+   remotely, is to move the drag into the existing interop module and report only the
+   final position. The one thing JavaScript is genuinely needed for is the canvas's
+   position in the viewport, and that is read once per drag rather than per frame. *@
+
+<div class="canvas-wrap">
+    <svg class="canvas"
+         @ref="_svg"
+         width="100%" height="100%"
+         @onpointermove="OnPointerMove"
+         @onpointerup="EndInteraction"
+         @onpointerleave="EndInteraction"
+         @onclick="OnCanvasClick">
+        <defs>
+            <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="var(--border)" stroke-width="0.6" opacity="0.5" />
+            </pattern>
+            <marker id="arrow-ok" viewBox="0 0 10 10" refX="9" refY="5"
+                    markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ok)" />
+            </marker>
+            <marker id="arrow-bad" viewBox="0 0 10 10" refX="9" refY="5"
+                    markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--bad)" />
+            </marker>
+            <marker id="arrow-any" viewBox="0 0 10 10" refX="9" refY="5"
+                    markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--text-faint)" />
+            </marker>
+            @* Text is clipped to the node box. Character budgets are a guess at the
+               rendered width of a proportional font; this is the guarantee. *@
+            <clipPath id="node-clip">
+                <rect width="@(NodeWidth - 18)" height="400" rx="6" />
+            </clipPath>
+        </defs>
+
+        <rect width="100%" height="100%" fill="url(#grid)" />
+
+        @* Edges are drawn first so nodes sit on top of them. *@
+        @foreach (var edge in Model.Edges)
+        {
+            var from = Model.Find(edge.FromStepId);
+            var to = Model.Find(edge.ToStepId);
+            if (from is null || to is null) { continue; }
+
+            var selected = IsEdgeSelected(edge);
+
+            <g class="edge @(selected ? "selected" : "")" @onclick="() => SelectEdge(edge)" @onclick:stopPropagation="true">
+                <path d="@EdgePath(from, to)" fill="none" stroke="transparent" stroke-width="14" />
+                <path d="@EdgePath(from, to)"
+                      fill="none"
+                      stroke="@EdgeColour(edge.Condition)"
+                      stroke-width="@(selected ? 2.6 : 1.8)"
+                      stroke-dasharray="@(edge.Condition == EdgeCondition.OnFailure ? "6 4" : null)"
+                      marker-end="url(#@EdgeMarker(edge.Condition))" />
+            </g>
+        }
+
+        @* Half-finished connection following the cursor. *@
+        @if (_pendingSourceId is not null && Model.Find(_pendingSourceId) is { } pendingFrom)
+        {
+            <path d="@GhostPath(pendingFrom)" fill="none" stroke="var(--accent)"
+                  stroke-width="1.8" stroke-dasharray="5 4" opacity="0.8" />
+        }
+
+        @foreach (var step in Model.Steps)
+        {
+            var height = NodeHeight(step);
+            var isSelected = step.Id == SelectedStepId;
+            var issues = IssuesFor(step.Id);
+            var severity = issues.Any(i => i.Severity == ValidationSeverity.Error) ? "error"
+                         : issues.Count > 0 ? "warning" : "";
+            var status = StatusFor(step.Id);
+
+            <g class="node @(isSelected ? "selected" : "") @severity @(status is not null ? $"status-{status.Value.ToString().ToLowerInvariant()}" : "")"
+               transform="translate(@F(step.X), @F(step.Y))">
+
+                <rect class="node-body" width="@NodeWidth" height="@height" rx="10"
+                      @onpointerdown="e => BeginDrag(e, step)"
+                      @onclick="() => SelectStep(step)"
+                      @onclick:stopPropagation="true" />
+
+                <g clip-path="url(#node-clip)" transform="translate(14, 0)">
+                    <text class="node-title" y="21">@Truncate(step.Name, 21)</text>
+                    <text class="node-tool" y="38">@Truncate(ToolName(step.ToolId), 24)</text>
+                </g>
+
+                @{ var row = 0; }
+                @foreach (var arg in step.Arguments.Where(a => a.Value.IsSet).Take(3))
+                {
+                    row++;
+                    @* Wrapped in a group because Razor reads a bare <text> opening a
+                       code block as its own escape tag rather than as SVG. *@
+                    <g clip-path="url(#node-clip)" transform="translate(14, 0)">
+                        <text class="node-arg" y="@(44 + row * 15)">
+                            <tspan class="node-arg-key">@arg.Key</tspan>
+                            @* The key shares the line, so its length comes out of the
+                               value's budget rather than pushing the value off the end. *@
+                            <tspan class="node-arg-val"> @Truncate(arg.Value.Summary(), Math.Max(6, 26 - arg.Key.Length))</tspan>
+                        </text>
+                    </g>
+                }
+
+                @if (step.IteratesOverCollection)
+                {
+                    <g transform="translate(@(NodeWidth - 34), 10)">
+                        <rect class="node-badge" width="24" height="15" rx="4" />
+                        <text class="node-badge-text" x="12" y="11">×N</text>
+                    </g>
+                }
+
+                @if (status == ExecutionStatus.Running)
+                {
+                    <circle class="node-spinner" cx="@(NodeWidth - 14)" cy="@(height - 14)" r="4" />
+                }
+
+                @* Input port on the left, output on the right. Clicking an output starts
+                   a connection and clicking an input finishes it; click-to-connect is
+                   far more forgiving than drag-to-connect at this node size. *@
+                <circle class="port port-in @(_pendingSourceId is not null && _pendingSourceId != step.Id ? "armed" : "")"
+                        cx="0" cy="@(height / 2)" r="6"
+                        @onclick="() => CompleteConnection(step)" @onclick:stopPropagation="true">
+                    <title>Input</title>
+                </circle>
+
+                <circle class="port port-out @(_pendingSourceId == step.Id ? "active" : "")"
+                        cx="@NodeWidth" cy="@(height / 2)" r="6"
+                        @onclick="() => StartConnection(step)" @onclick:stopPropagation="true">
+                    <title>Drag out: click here, then click a target's input</title>
+                </circle>
+            </g>
+        }
+    </svg>
+
+    @if (Model.Steps.Count == 0)
+    {
+        <div class="canvas-empty">
+            <h3>Empty workflow</h3>
+            <p class="muted">Add a step from the tool palette to begin.</p>
+        </div>
+    }
+
+    @if (_pendingSourceId is not null)
+    {
+        <div class="canvas-hint">
+            Connecting from <strong>@_pendingSourceId</strong> — click a target step's left-hand port, or
+            <button class="btn btn-sm btn-ghost" @onclick="CancelConnection">cancel</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DesignerModel Model { get; set; } = new();
+    [Parameter] public IReadOnlyDictionary<string, ToolDefinition> Tools { get; set; } =
+        new Dictionary<string, ToolDefinition>();
+    [Parameter] public IReadOnlyList<ValidationIssue> Issues { get; set; } = [];
+
+    /// <summary>Per-step status, supplied when the canvas is showing a live run.</summary>
+    [Parameter] public IReadOnlyDictionary<string, ExecutionStatus>? StepStatuses { get; set; }
+
+    [Parameter] public string? SelectedStepId { get; set; }
+    [Parameter] public EventCallback<string?> SelectedStepIdChanged { get; set; }
+    [Parameter] public EventCallback Changed { get; set; }
+    [Parameter] public bool ReadOnly { get; set; }
+
+    private const double NodeWidth = 212;
+
+    private ElementReference _svg;
+    private string? _draggingId;
+    private double _grabOffsetX, _grabOffsetY;
+    private double _canvasLeft, _canvasTop;
+    private string? _pendingSourceId;
+    private double _cursorX, _cursorY;
+    private DesignerEdge? _selectedEdge;
+
+    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private double NodeHeight(DesignerStep step)
+    {
+        var rows = Math.Min(3, step.Arguments.Count(a => a.Value.IsSet));
+        return Math.Max(64, 52 + rows * 15);
+    }
+
+    private string ToolName(string toolId) =>
+        Tools.TryGetValue(toolId, out var tool) ? tool.Name : toolId;
+
+    private IReadOnlyList<ValidationIssue> IssuesFor(string stepId) =>
+        [.. Issues.Where(i => i.StepId == stepId)];
+
+    private ExecutionStatus? StatusFor(string stepId) =>
+        StepStatuses is not null && StepStatuses.TryGetValue(stepId, out var s) ? s : null;
+
+    private static string Truncate(string value, int max) =>
+        value.Length <= max ? value : value[..(max - 1)] + "…";
+
+    private static string EdgeColour(EdgeCondition condition) => condition switch
+    {
+        EdgeCondition.OnSuccess => "var(--ok)",
+        EdgeCondition.OnFailure => "var(--bad)",
+        _ => "var(--text-faint)"
+    };
+
+    private static string EdgeMarker(EdgeCondition condition) => condition switch
+    {
+        EdgeCondition.OnSuccess => "arrow-ok",
+        EdgeCondition.OnFailure => "arrow-bad",
+        _ => "arrow-any"
+    };
+
+    /// <summary>
+    /// Cubic bezier with horizontal control handles, so an edge leaves a node sideways
+    /// and arrives sideways regardless of the vertical offset between them.
+    /// </summary>
+    private string EdgePath(DesignerStep from, DesignerStep to)
+    {
+        var x1 = from.X + NodeWidth;
+        var y1 = from.Y + NodeHeight(from) / 2;
+        var x2 = to.X;
+        var y2 = to.Y + NodeHeight(to) / 2;
+
+        var reach = Math.Max(40, Math.Abs(x2 - x1) * 0.45);
+        return $"M {F(x1)} {F(y1)} C {F(x1 + reach)} {F(y1)}, {F(x2 - reach)} {F(y2)}, {F(x2)} {F(y2)}";
+    }
+
+    private string GhostPath(DesignerStep from)
+    {
+        var x1 = from.X + NodeWidth;
+        var y1 = from.Y + NodeHeight(from) / 2;
+        var reach = Math.Max(40, Math.Abs(_cursorX - x1) * 0.45);
+        return $"M {F(x1)} {F(y1)} C {F(x1 + reach)} {F(y1)}, {F(_cursorX - reach)} {F(_cursorY)}, {F(_cursorX)} {F(_cursorY)}";
+    }
+
+    private async Task BeginDrag(PointerEventArgs e, DesignerStep step)
+    {
+        if (ReadOnly) { return; }
+
+        var rect = await Js.InvokeAsync<CanvasRect>("conduitCanvas.rect", _svg);
+        _canvasLeft = rect.Left;
+        _canvasTop = rect.Top;
+
+        _draggingId = step.Id;
+        _grabOffsetX = e.ClientX - rect.Left - step.X;
+        _grabOffsetY = e.ClientY - rect.Top - step.Y;
+    }
+
+    private void OnPointerMove(PointerEventArgs e)
+    {
+        if (_draggingId is null && _pendingSourceId is null) { return; }
+
+        var x = e.ClientX - _canvasLeft;
+        var y = e.ClientY - _canvasTop;
+
+        if (_pendingSourceId is not null)
+        {
+            _cursorX = x;
+            _cursorY = y;
+        }
+
+        if (_draggingId is not null && Model.Find(_draggingId) is { } step)
+        {
+            // Snap to the same 24px grid the background draws, so hand-placed nodes line
+            // up with each other without needing an explicit align command.
+            step.X = Math.Max(0, Math.Round((x - _grabOffsetX) / 12) * 12);
+            step.Y = Math.Max(0, Math.Round((y - _grabOffsetY) / 12) * 12);
+        }
+    }
+
+    private async Task EndInteraction()
+    {
+        if (_draggingId is not null)
+        {
+            _draggingId = null;
+            await Changed.InvokeAsync();
+        }
+    }
+
+    private async Task StartConnection(DesignerStep step)
+    {
+        if (ReadOnly) { return; }
+
+        var rect = await Js.InvokeAsync<CanvasRect>("conduitCanvas.rect", _svg);
+        _canvasLeft = rect.Left;
+        _canvasTop = rect.Top;
+
+        _pendingSourceId = step.Id;
+        _cursorX = step.X + NodeWidth + 40;
+        _cursorY = step.Y + NodeHeight(step) / 2;
+    }
+
+    private async Task CompleteConnection(DesignerStep target)
+    {
+        if (_pendingSourceId is null || ReadOnly) { return; }
+
+        if (_pendingSourceId == target.Id)
+        {
+            _pendingSourceId = null;
+            return;
+        }
+
+        var exists = Model.Edges.Any(e => e.FromStepId == _pendingSourceId && e.ToStepId == target.Id);
+        if (!exists)
+        {
+            Model.Edges.Add(new DesignerEdge { FromStepId = _pendingSourceId, ToStepId = target.Id });
+            await Changed.InvokeAsync();
+        }
+
+        _pendingSourceId = null;
+    }
+
+    private void CancelConnection() => _pendingSourceId = null;
+
+    private async Task SelectStep(DesignerStep step)
+    {
+        _selectedEdge = null;
+        SelectedStepId = step.Id;
+        await SelectedStepIdChanged.InvokeAsync(step.Id);
+    }
+
+    private void SelectEdge(DesignerEdge edge) => _selectedEdge = edge;
+
+    private bool IsEdgeSelected(DesignerEdge edge) => ReferenceEquals(_selectedEdge, edge);
+
+    private async Task OnCanvasClick()
+    {
+        _pendingSourceId = null;
+        _selectedEdge = null;
+        SelectedStepId = null;
+        await SelectedStepIdChanged.InvokeAsync(null);
+    }
+
+    /// <summary>Removes the currently selected edge. Called from the designer toolbar.</summary>
+    public async Task DeleteSelectedEdgeAsync()
+    {
+        if (_selectedEdge is null) { return; }
+
+        Model.Edges.Remove(_selectedEdge);
+        _selectedEdge = null;
+        await Changed.InvokeAsync();
+    }
+
+    public DesignerEdge? SelectedEdge => _selectedEdge;
+
+    /// <summary>Cycles the selected edge's condition, which is how branches are configured.</summary>
+    public async Task CycleSelectedEdgeConditionAsync()
+    {
+        if (_selectedEdge is null) { return; }
+
+        _selectedEdge.Condition = _selectedEdge.Condition switch
+        {
+            EdgeCondition.OnSuccess => EdgeCondition.OnFailure,
+            EdgeCondition.OnFailure => EdgeCondition.Always,
+            _ => EdgeCondition.OnSuccess
+        };
+
+        await Changed.InvokeAsync();
+    }
+
+    private sealed record CanvasRect(double Left, double Top, double Width, double Height);
+}
