@@ -197,7 +197,7 @@ code, pre, .mono { font-family: var(--mono); font-size: 12px; }
     padding: var(--s4) var(--s4) var(--s3);
     border-bottom: 1px solid var(--rule);
 }
-.brand-name { font-weight: 700; letter-spacing: -.03em; font-size: 19px; line-height: 1.1; }
+.brand-name { font-weight: 700; letter-spacing: -.03em; font-size: 21px; line-height: 1.1; }
 .brand-sub {
     font-family: var(--count); font-weight: 400; text-transform: uppercase;
     letter-spacing: .15em; font-size: 10.5px; color: var(--ink-3); margin-top: 1px;
@@ -417,8 +417,9 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
 }
 .score-arrow {
     position: absolute; left: 50%; top: 6px; transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 4px;
     font-family: var(--count); font-weight: 700; text-transform: uppercase;
-    letter-spacing: .13em; font-size: 10px; color: var(--ink-3);
+    letter-spacing: .13em; font-size: 11px; color: var(--ink-3);
     background: var(--sheet); padding: 0 6px; z-index: 2;
 }
 
@@ -540,7 +541,6 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
     font-family: var(--mono); font-size: 12px; line-height: 1.75;
     background: var(--margin);
     border: 1px solid var(--rule);
-    border-left: 1px solid var(--rule);
     padding: var(--s3) var(--s4);
     white-space: pre-wrap; overflow-wrap: anywhere;
     color: var(--ink-2);
@@ -587,15 +587,15 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
     /* The rail narrows but stays legible: unlabelled icons are not navigation,
        and the condensed annotation voice is one of three type roles the world
        has — dropping it here would leave the viewport without it. */
-    :root { --rail-w: 78px; --head-h: auto; }
+    :root { --rail-w: 92px; --head-h: auto; }
     .brand-name, .brand-sub, .sidebar-foot span { display: none; }
     .brand { padding: var(--s3) 0; text-align: center; }
     .brand-mark { margin: 0 auto; }
     .nav { padding: var(--s1) var(--s1) var(--s3); }
     .nav a { flex-direction: column; gap: 3px; padding: 7px 2px; text-align: center;
              font-family: var(--count); font-weight: 700; text-transform: uppercase;
-             letter-spacing: .06em; font-size: 9.5px; line-height: 1.15; }
-    .nav-section { padding: var(--s3) 2px 2px; font-size: 8.5px; letter-spacing: .1em;
+             letter-spacing: .06em; font-size: 11px; line-height: 1.1; }
+    .nav-section { padding: var(--s3) 2px 2px; letter-spacing: .1em;
                    text-align: center; border-top: 1px solid var(--rule); }
     .sidebar-foot button { justify-content: center; }
     .page { padding: var(--s4); }
@@ -673,13 +673,13 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
 .node.status-skipped .node-body { stroke: var(--rule-2); stroke-dasharray: 2 3; }
 
 .node-title { fill: var(--ink); font-size: 13px; font-weight: 600; font-family: var(--sans); }
-.node-tool  { fill: var(--ink-3); font-size: 10px; font-family: var(--count);
+.node-tool  { fill: var(--ink-3); font-size: 11px; font-family: var(--count);
               font-weight: 700; text-transform: uppercase; letter-spacing: .13em; }
-.node-arg   { font-size: 10.5px; font-family: var(--mono); }
+.node-arg   { font-size: 11.5px; font-family: var(--mono); }
 .node-arg-key { fill: var(--ink-3); }
 .node-arg-val { fill: var(--ink); }
 .node-badge { fill: var(--ink); stroke: none; }
-.node-badge-text { fill: var(--paper); font-size: 9.5px; font-weight: 700;
+.node-badge-text { fill: var(--paper); font-size: 11.5px; font-weight: 700;
                    font-family: var(--mono); text-anchor: middle; }
 .node-spinner { fill: var(--ink); animation: creep 1.2s linear infinite; }
 .node text { pointer-events: none; user-select: none; }
@@ -703,7 +703,7 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
 .palette-tool:hover { border-color: var(--ink); background: var(--band); }
 .palette-tool .name { font-weight: 600; display: block; }
 .palette-tool .vendor { font-family: var(--count); font-weight: 700; text-transform: uppercase;
-                        letter-spacing: .13em; font-size: 10px; color: var(--ink-3); }
+                        letter-spacing: .13em; font-size: 11px; color: var(--ink-3); }
 
 .issue {
     display: flex; gap: var(--s2); align-items: flex-start;
@@ -777,4 +777,3 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
 
 /* the mark, in the score's own vocabulary */
 .brand-mark { display: block; color: var(--ink); margin-bottom: 7px; }
-.score-arrow { display: inline-flex; align-items: center; gap: 4px; }
