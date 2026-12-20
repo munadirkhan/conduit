@@ -91,7 +91,7 @@ public static class VerifyCommand
 
         if (parsed.TryGetValue("--out", out string outPath))
         {
-            await using FileStream stream = File.Create(Path.GetFullPath(outPath));
+            await using FileStream stream = File.Create(OutputFile.Prepare(outPath));
             await JsonSerializer
                 .SerializeAsync(stream, report, TriageJsonContext.Default.VerifyReport, cancellationToken)
                 .ConfigureAwait(false);

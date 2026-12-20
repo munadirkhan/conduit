@@ -32,7 +32,7 @@ public static class ReportCommand
         ParsedArguments parsed = ArgParser.Parse("report", args, Options);
 
         string input = parsed.GetValue("--input");
-        string outPath = parsed.GetValue("--out");
+        string outPath = OutputFile.Prepare(parsed.GetValue("--out"));
         string format = parsed.GetValueOrDefault("--format", "md").ToLowerInvariant();
 
         if (format is not ("md" or "csv"))

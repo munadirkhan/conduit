@@ -8,6 +8,13 @@ public sealed record ExecutionRequest
 {
     public required WorkflowDefinition Workflow { get; init; }
 
+    /// <summary>
+    /// Id to execute under. Supply it when the caller has already handed this id out,
+    /// so that every event the observer sees carries the id the watcher is filtering on;
+    /// left unset, the run gets a fresh one.
+    /// </summary>
+    public Guid? RunId { get; init; }
+
     /// <summary>Nodes available to schedule onto. A step runs on the first that has its tool.</summary>
     public required IReadOnlyList<ExecutionNode> Nodes { get; init; }
 

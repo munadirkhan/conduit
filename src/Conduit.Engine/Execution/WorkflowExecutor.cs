@@ -39,6 +39,7 @@ public sealed class WorkflowExecutor
 
         var run = new WorkflowRun
         {
+            Id = request.RunId ?? Guid.CreateVersion7(),
             WorkflowId = request.Workflow.Id,
             WorkflowName = request.Workflow.Name,
             DryRun = request.DryRun,

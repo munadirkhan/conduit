@@ -48,7 +48,7 @@ public static class ScanCommand
         }
 
         string fullRoot = Path.GetFullPath(path);
-        string fullOut = Path.GetFullPath(outPath);
+        string fullOut = OutputFile.Prepare(outPath);
 
         // Writing into the tree under examination would alter the evidence and, on a recursive
         // scan, race the walk that is reading it.

@@ -71,6 +71,7 @@ public sealed class RunWorker(
 
         var request = new ExecutionRequest
         {
+            RunId = queued.RunId,
             Workflow = definition,
             Nodes = nodes,
             Inputs = queued.Inputs,
@@ -83,10 +84,6 @@ public sealed class RunWorker(
             queued.RunId, definition.Name, nodes.Count);
 
         var run = await executor.ExecuteAsync(request, broadcaster, linked.Token);
-
-        // The executor mints its own id; align it with the one already handed to the
-        // caller so links created before execution started still resolve.
-        run.Id = queued.RunId;
         foreach (var step in run.Steps)
         {
             step.RunId = queued.RunId;
