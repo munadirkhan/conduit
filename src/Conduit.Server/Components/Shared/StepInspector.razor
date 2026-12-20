@@ -56,7 +56,7 @@
         <input value="@(Tool?.Name ?? Step.ToolId)" disabled />
         @if (Tool is { ArgumentsUndocumented: true })
         {
-            <div class="field-hint" style="color:var(--warn)">
+            <div class="field-hint" style="color:var(--ink)">
                 No published CLI reference. Arguments are passed through unchecked.
             </div>
         }
@@ -92,7 +92,7 @@
             <div class="field">
                 <label>
                     @parameter.Name
-                    @if (parameter.Required) { <span style="color:var(--bad)">*</span> }
+                    @if (parameter.Required) { <span style="color:var(--red)">*</span> }
                     <span class="tag" style="float:right">@parameter.Flag</span>
                 </label>
 

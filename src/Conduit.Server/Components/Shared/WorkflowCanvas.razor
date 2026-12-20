@@ -20,24 +20,24 @@
          @onclick="OnCanvasClick">
         <defs>
             <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
-                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="var(--border)" stroke-width="0.6" opacity="0.5" />
+                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="var(--rule)" stroke-width="0.8" opacity="0.9" />
             </pattern>
             <marker id="arrow-ok" viewBox="0 0 10 10" refX="9" refY="5"
                     markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ok)" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ink)" />
             </marker>
             <marker id="arrow-bad" viewBox="0 0 10 10" refX="9" refY="5"
                     markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--bad)" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--red)" />
             </marker>
             <marker id="arrow-any" viewBox="0 0 10 10" refX="9" refY="5"
                     markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--text-faint)" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ink-3)" />
             </marker>
             @* Text is clipped to the node box. Character budgets are a guess at the
                rendered width of a proportional font; this is the guarantee. *@
             <clipPath id="node-clip">
-                <rect width="@(NodeWidth - 18)" height="400" rx="6" />
+                <rect width="@(NodeWidth - 18)" height="400" rx="0" />
             </clipPath>
         </defs>
 
@@ -58,7 +58,7 @@
                       fill="none"
                       stroke="@EdgeColour(edge.Condition)"
                       stroke-width="@(selected ? 2.6 : 1.8)"
-                      stroke-dasharray="@(edge.Condition == EdgeCondition.OnFailure ? "6 4" : null)"
+                      stroke-dasharray="@DashFor(edge.Condition)"
                       marker-end="url(#@EdgeMarker(edge.Condition))" />
             </g>
         }
@@ -66,7 +66,7 @@
         @* Half-finished connection following the cursor. *@
         @if (_pendingSourceId is not null && Model.Find(_pendingSourceId) is { } pendingFrom)
         {
-            <path d="@GhostPath(pendingFrom)" fill="none" stroke="var(--accent)"
+            <path d="@GhostPath(pendingFrom)" fill="none" stroke="var(--ink)"
                   stroke-width="1.8" stroke-dasharray="5 4" opacity="0.8" />
         }
 
@@ -82,7 +82,7 @@
             <g class="node @(isSelected ? "selected" : "") @severity @(status is not null ? $"status-{status.Value.ToString().ToLowerInvariant()}" : "")"
                transform="translate(@F(step.X), @F(step.Y))">
 
-                <rect class="node-body" width="@NodeWidth" height="@height" rx="10"
+                <rect class="node-body" width="@NodeWidth" height="@height" rx="0"
                       @onpointerdown="e => BeginDrag(e, step)"
                       @onclick="() => SelectStep(step)"
                       @onclick:stopPropagation="true" />
@@ -111,7 +111,7 @@
                 @if (step.IteratesOverCollection)
                 {
                     <g transform="translate(@(NodeWidth - 34), 10)">
-                        <rect class="node-badge" width="24" height="15" rx="4" />
+                        <rect class="node-badge" width="24" height="15" rx="0" />
                         <text class="node-badge-text" x="12" y="11">×N</text>
                     </g>
                 }
@@ -202,9 +202,20 @@
 
     private static string EdgeColour(EdgeCondition condition) => condition switch
     {
-        EdgeCondition.OnSuccess => "var(--ok)",
-        EdgeCondition.OnFailure => "var(--bad)",
-        _ => "var(--text-faint)"
+        EdgeCondition.OnSuccess => "var(--ink)",
+        EdgeCondition.OnFailure => "var(--red)",
+        _ => "var(--ink-3)"
+    };
+
+    /// <summary>
+    /// The condition is carried by the line's own dash before it is carried by colour,
+    /// so a printed workflow still says which branch is which.
+    /// </summary>
+    private static string? DashFor(EdgeCondition condition) => condition switch
+    {
+        EdgeCondition.OnFailure => "7 4",
+        EdgeCondition.Always => "1.5 3.5",
+        _ => null
     };
 
     private static string EdgeMarker(EdgeCondition condition) => condition switch

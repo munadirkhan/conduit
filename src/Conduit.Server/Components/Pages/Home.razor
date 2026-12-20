@@ -16,22 +16,12 @@
 </div>
 
 <div class="page">
-    <div class="grid grid-3" style="margin-bottom:var(--s5)">
-        <div class="card stat">
-            <div class="stat-label">Workflows</div>
-            <div class="stat-value">@_workflowCount</div>
-            <div class="stat-note">saved definitions</div>
-        </div>
-        <div class="card stat">
-            <div class="stat-label">Runs recorded</div>
-            <div class="stat-value">@_runCount</div>
-            <div class="stat-note">@_activeCount active now</div>
-        </div>
-        <div class="card stat">
-            <div class="stat-label">Nodes online</div>
-            <div class="stat-value">@_nodesOnline</div>
-            <div class="stat-note">@_appCount tool installations registered</div>
-        </div>
+    <div class="tally" style="margin-bottom:var(--s5)">
+        <div><span class="n">@_workflowCount</span><span class="l">Workflows</span></div>
+        <div><span class="n">@_runCount</span><span class="l">Runs recorded</span></div>
+        <div><span class="n">@_activeCount</span><span class="l">Active now</span></div>
+        <div><span class="n">@_nodesOnline</span><span class="l">Nodes online</span></div>
+        <div><span class="n">@_appCount</span><span class="l">Tool installations</span></div>
     </div>
 
     <div class="grid grid-2" style="margin-bottom:var(--s5)">

@@ -6,6 +6,11 @@ window.conduitTheme = {
         document.documentElement.setAttribute('data-theme', theme);
         try { localStorage.setItem('conduit-theme', theme); } catch { /* private mode */ }
     },
+    // The component asks for this on first render: the theme is applied from
+    // localStorage before Blazor starts, so the component cannot assume a default.
+    current() {
+        return document.documentElement.getAttribute('data-theme') || 'light';
+    },
     init() {
         try {
             const saved = localStorage.getItem('conduit-theme');

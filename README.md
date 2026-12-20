@@ -11,6 +11,9 @@ CLI — `conduit-triage` — as the tool it drives.
 
 ![Workflow designer](docs/images/designer.jpg)
 
+**[Watch the 75-second demo →](docs/conduit-demo.mp4)** — building a run, watching it
+execute live, reading the score, and previewing the generated commands.
+
 ---
 
 ## Why this exists

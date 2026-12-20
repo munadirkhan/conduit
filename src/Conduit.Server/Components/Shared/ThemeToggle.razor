@@ -1,11 +1,53 @@
+@* The score is drawn on paper by default: an examiner reads it beside printed case
+   material. The dark variant is the same score smoked — identical fills and rules
+   on an inverted ground — for a lab bench with the lights down.
+
+   The button names what it will do, not what is already true, and it asks the page
+   for the theme on first render: the choice is persisted in localStorage and applied
+   before Blazor starts, so a component that assumed a default would label it wrong
+   for anyone who had already switched. *@
+
 @inject IJSRuntime Js
 
-<button class="btn btn-ghost btn-sm" style="width:100%" @onclick="ToggleAsync" title="Switch theme">
-    @(_dark ? "◑ Dark" : "◐ Light")
+<button class="btn btn-sm btn-ghost" style="width:100%; justify-content:flex-start"
+        @onclick="ToggleAsync" title="@($"Switch to the {Target.ToLowerInvariant()} ground")">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        @if (_dark)
+        {
+            @* going back to paper: the sun *@
+            <circle cx="12" cy="12" r="4.2" />
+            <path d="M12 2.6v2.1M12 19.3v2.1M4.2 4.2l1.5 1.5M18.3 18.3l1.5 1.5M2.6 12h2.1M19.3 12h2.1M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5" />
+        }
+        else
+        {
+            <path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.3 8.3 0 1 0 10.5 10.5z" />
+        }
+    </svg>
+    <span>@Target</span>
 </button>
 
 @code {
-    private bool _dark = true;
+    private bool _dark;
+
+    private string Target => _dark ? "Paper" : "Smoked";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        var current = await Js.InvokeAsync<string>("conduitTheme.current");
+        var dark = current == "dark";
+
+        if (dark != _dark)
+        {
+            _dark = dark;
+            StateHasChanged();
+        }
+    }
 
     private async Task ToggleAsync()
     {

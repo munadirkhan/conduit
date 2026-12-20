@@ -8,3 +8,6 @@ logs/
 sample-output/
 .vs/
 .vscode/
+
+# Impeccable design-tool working state (decision mocks, review captures, surface briefs)
+.impeccable/

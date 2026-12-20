@@ -3,7 +3,21 @@
 <div class="shell">
     <aside class="sidebar">
         <div class="brand">
-            <div class="brand-mark">C</div>
+            @* The mark is the score's own vocabulary: a held block, a block with a
+               finding, a skipped one. Nothing to explain, and it prints. *@
+            <svg class="brand-mark" viewBox="0 0 34 14" aria-hidden="true" width="34" height="14">
+                <defs>
+                    <pattern id="mark-hatch" width="4" height="4" patternUnits="userSpaceOnUse"
+                             patternTransform="rotate(45)">
+                        <rect width="1.6" height="4" fill="currentColor" />
+                    </pattern>
+                </defs>
+                <rect x="0.6" y="0.6" width="9" height="12.8" fill="currentColor" />
+                <rect x="12.4" y="0.6" width="9" height="12.8" fill="url(#mark-hatch)"
+                      stroke="currentColor" stroke-width="1.2" />
+                <rect x="24.2" y="0.6" width="9" height="12.8" fill="none"
+                      stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.4 2" />
+            </svg>
             <div class="brand-text">
                 <div class="brand-name">Conduit</div>
                 <div class="brand-sub">Forensic orchestration</div>

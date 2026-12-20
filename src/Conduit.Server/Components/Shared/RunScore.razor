@@ -1,0 +1,215 @@
+@* The score.
+
+   A run is a dependency graph levelled into stages, and the two facts an
+   examiner needs from it are how long each invocation took and which of
+   them ran at the same time. Both are read directly off this drawing:
+   time runs UP the page, a block's HEIGHT is its duration on one scale
+   shared by the whole run, and blocks side by side across the centre line
+   ran concurrently. The staff is divided into fixed lanes, set by the widest
+   stage in the run, so a column means the same thing the whole way up.
+
+   Status is carried by the block's fill before it is carried by colour —
+   solid, hatched, dotted, open, red — so the same drawing survives being
+   printed into a case file in black and white. *@
+
+<div class="score @(Selected is not null ? "has-selection" : null)">
+
+    <div class="score-counts" aria-hidden="true">
+        @foreach (var mark in _marks)
+        {
+            <div class="score-count" style="bottom:@(mark.Y)px">@mark.Label</div>
+        }
+    </div>
+
+    <div class="score-staff" style="--lanes:@_lanes">
+        <div class="score-arrow">
+            <svg viewBox="0 0 10 12" width="8" height="10" aria-hidden="true"
+                 fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <path d="M5 11V2M1.6 5.2 5 1.6l3.4 3.6" />
+            </svg>
+            Time
+        </div>
+
+        @foreach (var stage in _stages)
+        {
+            <div class="score-stage" style="height:@(stage.Height)px">
+                @foreach (var exec in stage.Steps)
+                {
+                    <button type="button"
+                            class="block @FillClass(exec) @(Selected == exec.Key ? "selected" : null)"
+                            title="@Title(exec)"
+                            @onclick="() => Pick(exec.Key)">
+
+                        <span class="block-name">@exec.StepName</span>
+                        <span class="block-meta">@Meta(exec)</span>
+
+                        @if (Budget(exec) is { } used)
+                        {
+                            <span class="block-budget" aria-hidden="true"><i style="width:@(used)%"></i></span>
+                        }
+                    </button>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="score-legend">
+        <div class="legend-label" style="margin-bottom:var(--s3)">Reading the score</div>
+
+        <div class="legend-row"><span class="legend-sw block-ok"></span>Succeeded</div>
+        <div class="legend-row"><span class="legend-sw block-finding"></span>Succeeded, non-zero exit</div>
+        <div class="legend-row"><span class="legend-sw block-run"></span>Running</div>
+        <div class="legend-row"><span class="legend-sw block-skip"></span>Skipped by condition</div>
+        <div class="legend-row"><span class="legend-sw block-bad"></span>Failed</div>
+        <div class="legend-row"><span class="legend-sw block-pending"></span>Not started</div>
+
+        <p class="faint" style="font-size:11.5px; margin:var(--s4) 0 0; line-height:1.5">
+            Block height is duration on one shared scale, so a slow invocation is visibly
+            slow. Blocks side by side ran at the same time. Anything under
+            @MinHeight&nbsp;px is drawn at @MinHeight&nbsp;px so its label still fits.
+        </p>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public WorkflowRun Run { get; set; } = null!;
+
+    /// <summary>Key of the selected invocation; the rest of the field drops back.</summary>
+    [Parameter] public string? Selected { get; set; }
+    [Parameter] public EventCallback<string?> SelectedChanged { get; set; }
+
+    private const int MinHeight = 50;
+    private const int MaxStageHeight = 174;
+
+    private sealed record Stage(int Key, int Height, IReadOnlyList<StepExecution> Steps);
+    private sealed record Mark(int Y, string Label);
+
+    private IReadOnlyList<Stage> _stages = [];
+    private IReadOnlyList<Mark> _marks = [];
+
+    /// <summary>Columns in the staff — the widest stage decides, so lanes line up.</summary>
+    private int _lanes = 1;
+
+    protected override void OnParametersSet()
+    {
+        var grouped = Run.Steps
+            .GroupBy(s => s.Stage)
+            .OrderBy(g => g.Key)
+            .Select(g => (Key: g.Key, Steps: (IReadOnlyList<StepExecution>)
+                [.. g.OrderBy(s => s.StepId).ThenBy(s => s.LoopIndex ?? -1)]))
+            .ToList();
+
+        if (grouped.Count == 0)
+        {
+            _stages = [];
+            _marks = [];
+            _lanes = 1;
+            return;
+        }
+
+        // A stage takes as long as its slowest member, because its members run
+        // together. The scale is set by the slowest stage in this run, so the
+        // drawing is comparable within a run but never across two.
+        var stageMs = grouped
+            .Select(g => g.Steps.Max(s => s.Duration?.TotalMilliseconds ?? 0))
+            .ToList();
+
+        var slowest = stageMs.Max();
+        _lanes = grouped.Max(g => g.Steps.Count);
+
+        _stages = [.. grouped.Select((g, i) =>
+            new Stage(g.Key, Height(stageMs[i], slowest), g.Steps))];
+
+        // Cumulative elapsed at each stage boundary, read bottom-up, written in
+        // the margin the way counts are written beside a staff.
+        var marks = new List<Mark>();
+        var y = 0;
+        var elapsed = 0d;
+
+        foreach (var (stage, ms) in _stages.Zip(stageMs))
+        {
+            marks.Add(new Mark(y, Humanize.Duration(TimeSpan.FromMilliseconds(elapsed))));
+            elapsed += ms;
+            y += stage.Height;   // the bar line and its padding are inside the height
+        }
+
+        marks.Add(new Mark(y, Humanize.Duration(TimeSpan.FromMilliseconds(elapsed))));
+        _marks = marks;
+    }
+
+    private static int Height(double ms, double slowest)
+    {
+        if (slowest <= 0)
+        {
+            return MinHeight;
+        }
+
+        return Math.Max(MinHeight, (int)Math.Round(ms / slowest * MaxStageHeight));
+    }
+
+    private Task Pick(string key) =>
+        SelectedChanged.InvokeAsync(Selected == key ? null : key);
+
+    /// <summary>
+    /// Fill, not colour, decides the status. A non-zero exit is deliberately a
+    /// distinct fill from a failure: tools here report findings through their exit
+    /// code, so "exit 1" routinely means the scan worked and found something.
+    /// </summary>
+    private static string FillClass(StepExecution exec) => exec.Status switch
+    {
+        ExecutionStatus.Succeeded when exec.ExitCode is not null and not 0 => "block-finding",
+        ExecutionStatus.Succeeded => "block-ok",
+        ExecutionStatus.Failed or ExecutionStatus.Cancelled => "block-bad",
+        ExecutionStatus.Running => "block-run",
+        ExecutionStatus.Skipped => "block-skip",
+        _ => "block-pending"
+    };
+
+    private static string Meta(StepExecution exec)
+    {
+        // A skipped invocation has neither an exit code nor a duration, so the
+        // general case would print a bare em dash. Say what happened instead.
+        if (exec.Status is ExecutionStatus.Skipped)
+        {
+            return "not run";
+        }
+
+        var duration = Humanize.Duration(exec.Duration);
+
+        if (exec.LoopIndex is { } index)
+        {
+            return $"item {index} · {duration}";
+        }
+
+        return exec.ExitCode is { } exitCode ? $"exit {exitCode} · {duration}" : duration;
+    }
+
+    private static string Title(StepExecution exec)
+    {
+        var reason = string.IsNullOrWhiteSpace(exec.SkipReason) ? "" : $" — {exec.SkipReason}";
+        return $"{exec.StepName} ({exec.ToolId}) on {exec.NodeName}: {exec.Status}{reason}";
+    }
+
+    /// <summary>
+    /// How much of this invocation's own stage the block actually used. Drawn as a
+    /// hairline along the foot of the block so a step that nearly ran the stage out
+    /// is visible without reading a column of numbers.
+    /// </summary>
+    private int? Budget(StepExecution exec)
+    {
+        if (exec.Duration is not { } duration)
+        {
+            return null;
+        }
+
+        var stage = _stages.FirstOrDefault(s => s.Steps.Contains(exec));
+        var slowest = stage?.Steps.Max(s => s.Duration?.TotalMilliseconds ?? 0) ?? 0;
+
+        if (slowest <= 0)
+        {
+            return null;
+        }
+
+        return (int)Math.Round(duration.TotalMilliseconds / slowest * 100);
+    }
+}
