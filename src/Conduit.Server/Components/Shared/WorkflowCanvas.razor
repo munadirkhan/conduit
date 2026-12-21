@@ -19,12 +19,18 @@
          @onpointerleave="EndInteraction"
          @onclick="OnCanvasClick">
         <defs>
+            @* Two rulings on the same 24px module the drag snap uses: a fine one
+               for placing a node, a heavy one every fifth line so the eye can
+               hold its position on a board wider than the viewport. *@
             <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
                 <path d="M 24 0 L 0 0 0 24" fill="none" stroke="var(--rule)" stroke-width="0.8" opacity="0.9" />
             </pattern>
+            <pattern id="grid-major" width="120" height="120" patternUnits="userSpaceOnUse">
+                <path d="M 120 0 L 0 0 0 120" fill="none" stroke="var(--rule-2)" stroke-width="0.9" opacity="0.55" />
+            </pattern>
             <marker id="arrow-ok" viewBox="0 0 10 10" refX="9" refY="5"
                     markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ink)" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--blue)" />
             </marker>
             <marker id="arrow-bad" viewBox="0 0 10 10" refX="9" refY="5"
                     markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -32,7 +38,7 @@
             </marker>
             <marker id="arrow-any" viewBox="0 0 10 10" refX="9" refY="5"
                     markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--ink-3)" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--violet)" />
             </marker>
             @* Text is clipped to the node box. Character budgets are a guess at the
                rendered width of a proportional font; this is the guarantee. *@
@@ -42,6 +48,7 @@
         </defs>
 
         <rect width="100%" height="100%" fill="url(#grid)" />
+        <rect width="100%" height="100%" fill="url(#grid-major)" />
 
         @* Edges are drawn first so nodes sit on top of them. *@
         @foreach (var edge in Model.Edges)
@@ -57,7 +64,7 @@
                 <path d="@EdgePath(from, to)"
                       fill="none"
                       stroke="@EdgeColour(edge.Condition)"
-                      stroke-width="@(selected ? 2.6 : 1.8)"
+                      stroke-width="@(selected ? 3 : 2)"
                       stroke-dasharray="@DashFor(edge.Condition)"
                       marker-end="url(#@EdgeMarker(edge.Condition))" />
             </g>
@@ -66,8 +73,8 @@
         @* Half-finished connection following the cursor. *@
         @if (_pendingSourceId is not null && Model.Find(_pendingSourceId) is { } pendingFrom)
         {
-            <path d="@GhostPath(pendingFrom)" fill="none" stroke="var(--ink)"
-                  stroke-width="1.8" stroke-dasharray="5 4" opacity="0.8" />
+            <path d="@GhostPath(pendingFrom)" fill="none" stroke="var(--blue)"
+                  stroke-width="2" stroke-dasharray="5 4" opacity="0.85" />
         }
 
         @foreach (var step in Model.Steps)
@@ -200,16 +207,22 @@
     private static string Truncate(string value, int max) =>
         value.Length <= max ? value : value[..(max - 1)] + "…";
 
+    /// <summary>
+    /// One hue per condition, and the same three hues the rest of the interface uses:
+    /// blue is the path taken when a step goes as planned, red the failure branch,
+    /// violet the edge that fires either way. Reading a branch should not require
+    /// selecting it.
+    /// </summary>
     private static string EdgeColour(EdgeCondition condition) => condition switch
     {
-        EdgeCondition.OnSuccess => "var(--ink)",
+        EdgeCondition.OnSuccess => "var(--blue)",
         EdgeCondition.OnFailure => "var(--red)",
-        _ => "var(--ink-3)"
+        _ => "var(--violet)"
     };
 
     /// <summary>
-    /// The condition is carried by the line's own dash before it is carried by colour,
-    /// so a printed workflow still says which branch is which.
+    /// The dash backs the colour up rather than replacing it, so a workflow printed
+    /// into a case file in black and white still says which branch is which.
     /// </summary>
     private static string? DashFor(EdgeCondition condition) => condition switch
     {

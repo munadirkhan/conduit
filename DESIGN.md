@@ -1,21 +1,28 @@
 ---
 name: Conduit
-description: A forensic workflow orchestrator drawn as a movement score — fill before colour, hairlines instead of shadows, square corners throughout.
+description: A forensic workflow orchestrator drawn as a movement score on a blue-black ground — one hue per meaning, hairlines instead of shadows, square corners throughout.
 world: "notation-diagram-systems-labanotation"
 colors:
-  paper: "#f7f6f3"
-  sheet: "#ffffff"
-  margin: "#efeee9"
-  band: "#e3e3e0"
-  rule: "#d8d7d0"
-  rule-2: "#b4b3aa"
-  ink: "#121212"
-  ink-2: "#3f3f3a"
-  ink-3: "#65655f"
-  red: "#a8102a"
-  red-ink: "#ffffff"
-  red-wash: "#f6e7ea"
-  selection: "#d9e8dd"
+  paper: "#0a0f16"
+  sheet: "#101722"
+  margin: "#0c121a"
+  band: "#19242f"
+  rule: "#1d2936"
+  rule-2: "#34485f"
+  ink: "#e8eff7"
+  ink-2: "#b0c1d4"
+  ink-3: "#7e93aa"
+  blue: "#5aa9ff"
+  blue-ink: "#04101f"
+  blue-wash: "#13263c"
+  cyan: "#35d0e8"
+  amber: "#f0a93c"
+  amber-wash: "#2d2112"
+  violet: "#a98cf7"
+  red: "#ff5c75"
+  red-ink: "#1d040a"
+  red-wash: "#2e1119"
+  selection: "#1d3b5c"
 typography:
   display:
     fontFamily: "Archivo, Segoe UI, system-ui, -apple-system, sans-serif"
@@ -149,76 +156,106 @@ and blocks side by side ran at the same time. Everything else in the interface �
 the tables, the canvas, the controls — is the same notation applied at smaller sizes, so a
 mark never means one thing in the score and another in a table.
 
-The ground is score paper (#f7f6f3) with the staff field raised on plain white, hairlines
-at #d8d7d0 dividing everything, ink at #121212 carrying the weight, and exactly one red
-(#a8102a) reserved for failure. Density is high and deliberate: 13.5px body on a 4/8/12/16/
-24/36/56 rhythm, square corners everywhere, no shadow except on overlays. The dark variant
-("smoked") is the same score on an inverted ground for a lab bench with the lights down —
-identical fills, identical rules, not a second design.
+The ground is blue-black (#0a0f16) with the staff field raised one step to #101722,
+hairlines at #1d2936 dividing everything, and a signal blue (#5aa9ff) as the anchor: the
+primary action, the active rail item, a succeeded block, the path an edge takes when a step
+goes as planned. Density is high and deliberate: 13.5px body on a 4/8/12/16/24/36/56 rhythm,
+square corners everywhere, no shadow except on overlays. Dark is not a category default here
+— it is read from the use scene. This is watched on a lab bench or a response desk with the
+lights down, for the length of a shift, and the room is already dark. The light variant
+("paper") is the same score on a cool white page at print strength, for reading beside
+printed case material.
 
 Two product facts set the system's hardest rule. These CLI tools report findings through
 their exit codes, so a scan that exits 1 has worked and found something, which is not a
-failure; and a run may be printed into a case file in black and white. So status is carried
-by **fill** — solid, 45° hatch, vertical bars, dotted, dashed-open, red hatch — before it is
-carried by colour, and the printed drawing says exactly what the screen one says.
+failure; and a run may be printed into a case file in black and white. So every state is
+notated **twice** — once as a hue and once as a fill — and neither channel carries it alone.
+The hue is what an operator reads across a room. The fill is what survives the printout.
 
 **Key Characteristics:**
 
-- Fill-first status notation, legible in monochrome and at swatch size
+- Doubled status notation: a hue and a fill together, legible in colour and in greyscale
+- Six signal hues, each meaning exactly one thing on every surface it appears
 - Square corners throughout; no radius token exists above 0
 - Hairline rules instead of elevation; a single lift shadow, on overlays only
 - Three type roles with hard boundaries: Archivo, Barlow Condensed 700, JetBrains Mono
-- Exactly one red, meaning failure and nothing else
 - Self-hosted faces, because a lab machine may have no route to a font CDN
-- Light ("paper") is the default; dark ("smoked") is the same score inverted
+- Dark is the default, picked from the use scene; "paper" is the same system on white
 
 ## Colors
 
-A warm paper ground with a near-black ink and a single alarm colour; everything between is
-a neutral step on the same warm axis.
+A blue-black ground, a cool near-white ink, and six signal hues that are allowed to mean
+one thing each. Everything between is a neutral step on the same blue axis, so a grey is
+never a dead grey — it is the ground desaturated, and it sits under the signals rather than
+competing with them. Light-variant values are given in brackets.
 
 ### Primary
-- **Ink** (`#121212`): the drawing colour. Rules that divide a header from a page, the
-  staff spine, every block border, the solid "succeeded" fill, the filled active rail item,
-  the primary button, and all hatch strokes. Ink is the accent here; there is no brand hue.
+- **Signal Blue** (`#5aa9ff` [`#1565d8`]): the anchor. The primary button, the active rail
+  item, the brand mark, a succeeded block's solid fill, the OnSuccess edge and its arrow, a
+  succeeded canvas node, the focus ring, the selected-block outline, node hover and the
+  armed port. 7.3:1 on the sheet.
+- **Blue Ink** (`#04101f` [`#ffffff`]) and **Blue Wash** (`#13263c` [`#e4edfb`]): the
+  knockout on a solid blue fill, and the quiet ground under a succeeded or selected node.
 
 ### Secondary
-- **Failure Red** (`#a8102a`): failure, and only failure. Failed blocks (2px border plus a
-  45° red hatch at .85 opacity), the failed count in the tally, OnFailure edges on the
-  canvas, the error console, the danger button's text and border. Never decorative, never a
-  warning, never a highlight.
-- **Red Wash** (`#f6e7ea`) and **Red Ink** (`#ffffff`): the quiet ground and knockout that
-  accompany Failure Red on banners, hover states and error consoles.
+Each of these means exactly one thing, and nothing else in the system is allowed to borrow it.
+- **Running Cyan** (`#35d0e8` [`#0e7f96`]): this is happening now. Vertical creeping bars on
+  a running block, the running pill and timeline dot, the node spinner, a running node's
+  stroke. Cyan is reserved for motion in progress; nothing finished is ever cyan.
+- **Finding Amber** (`#f0a93c` [`#9a6005`]): finished, and found something. The 45° hatch and
+  border on a block whose tool exited non-zero **successfully**, and the stroke on a node
+  carrying a validation warning. This hue exists so that a finding never has to borrow red.
+- **Branch Violet** (`#a98cf7` [`#6b45c9`]): runs either way. The `Always` edge and its arrow
+  on the canvas — the one condition that is neither success nor failure.
+- **Failure Red** (`#ff5c75` [`#c01b38`]): failure, and only failure. Failed blocks (2px
+  border plus a 45° red hatch), the failed count in the tally, OnFailure edges, failed nodes,
+  the error console, the danger button. Never decorative, never a warning, never a finding.
+- **Red Wash / Red Ink**, **Amber Wash**: the quiet grounds and knockouts that accompany
+  their hues on banners, blocks and error consoles.
 
 ### Neutral
-- **Paper** (`#f7f6f3`): the page itself, and the knockout colour on filled ink.
-- **Sheet** (`#ffffff`): the staff field and every panel — a sheet laid on the page.
-- **Margin** (`#efeee9`): the left rail, the counts column, the legend, command and console
-  blocks. The annotation margin, wherever it appears.
-- **Band** (`#e3e3e0`): the beat in progress — button hover, running-block ground, selected
-  canvas node, the `pill-accent` attribute chip.
-- **Rule** (`#d8d7d0`): the hairline. Panel borders, table row dividers, bar lines between
-  stages, the canvas grid.
-- **Heavy Rule** (`#b4b3aa`): control borders, input strokes, scrollbar thumb, dashed
-  borders on skipped and pending blocks.
-- **Ink 2** (`#3f3f3a`) and **Ink 3** (`#65655f`): body-secondary and marginal text. Ink 3
-  carries every count numeral and annotation label at 5.4:1 on paper.
-- **Selection** (`#d9e8dd`): `::selection` only — a pale sage so selected text does not read
-  as a status fill.
+- **Paper** (`#0a0f16` [`#f4f6fa`]): the page itself, and the canvas board — deliberately
+  darker than the nodes laid on it.
+- **Sheet** (`#101722` [`#ffffff`]): the staff field, every panel, every node body — a sheet
+  laid on the page.
+- **Margin** (`#0c121a` [`#eaeef5`]): the left rail, the counts column, the legend, command
+  and console blocks. The annotation margin, wherever it appears.
+- **Band** (`#19242f` [`#dfe6f0`]): the beat in progress — button hover, running-block
+  ground, the `pill-accent` attribute chip.
+- **Rule** (`#1d2936` [`#d2dae6`]): the hairline. Panel borders, table row dividers, bar
+  lines between stages, the fine canvas grid.
+- **Heavy Rule** (`#34485f` [`#a6b4c6`]): control borders, input strokes, scrollbar thumb,
+  the staff spine, the major canvas grid, an unstarted block's border, and every structural
+  rule that divides a header from a page.
+- **Ink** (`#e8eff7` [`#0d1620`]), **Ink 2** (`#b0c1d4` [`#39485a`]) and **Ink 3**
+  (`#7e93aa` [`#5d6f85`]): body, body-secondary and marginal text. Ink 3 carries every count
+  numeral and annotation label at 5.5:1 on the sheet. Ink is a text colour only — it is
+  never a fill, a border or a background.
+- **Selection** (`#1d3b5c` [`#cfe2fb`]): `::selection` only — a blue wash one step off the
+  ground, so selected text does not read as a status fill.
 
 ### Named Rules
 
-**The Fill-Before-Colour Rule.** Status is notated by fill first and colour second. Six
-fills, and no state may be introduced without one: solid ink (succeeded), 45° ink hatch
-(succeeded with a non-zero exit — a finding), vertical ink bars (running), dotted on a
-dashed border (skipped by condition), empty on a dashed border (not started), red 45° hatch
-on a 2px red border (failed). Converted to greyscale, every state must still be
-distinguishable. Running uses vertical bars rather than a second diagonal hatch precisely
-because two hatch pitches do not read apart at 24×15px legend size.
+**The Hue-And-Fill-Together Rule.** Every state is notated twice, and no state may be
+introduced with only one of the two. Six pairs: solid blue (succeeded), 45° amber hatch on
+an amber border (succeeded with a non-zero exit — a finding), vertical creeping cyan bars
+(running), dotted on a dashed heavy rule (skipped by condition), empty on a dashed heavy
+rule (not started), 45° red hatch on a 2px red border (failed). Desaturate the interface and
+every state must still be distinguishable; that is the printed case file. Running uses
+vertical bars rather than a second diagonal hatch precisely because two hatch pitches do not
+read apart at 24×15px legend size, whatever their hue.
 
-**The One Red Rule.** `#a8102a` (smoked: `#e8536a`) exists once in the system and means
-failure. A warning, a finding, a dry run and a non-zero exit all get an ink treatment, not
-a second colour. If a new state needs attention, it gets a fill, not a hue.
+**The One Meaning Per Hue Rule.** Blue is succeeded-or-primary, cyan is in-progress, amber is
+a finding, violet is unconditional, red is failure. A hue is never spent on emphasis,
+decoration, variety or a second shade of itself, and a new state does not get an existing
+hue at a different opacity — it gets its own pair or it does not ship. Red in particular is
+never a warning and never a finding: a tool that exits 1 because it found something is
+amber, because it did its job.
+
+**The Hatch-Pitch Rule.** A block's height is its duration, so the slowest step in a run gets
+the largest field of hatch — sometimes 200px of it. Hatches are pitched for the big block,
+not the swatch: dense enough to read at 15px, open enough (2–2.5px on a 9–10px period, under
+.45 opacity) that a long failure is a texture rather than a wall of red.
 
 **The Same Mark Everywhere Rule.** The fill vocabulary of the score is the fill vocabulary
 of the status pills, the timeline dots, the canvas node strokes and the reconnect modal's
@@ -271,7 +308,7 @@ that shifts its own column as it ticks is a defect.
 
 A fixed 206px left rail on the margin tint, sticky at full viewport height and hairline-
 ruled on its right edge, with the current page drawn as a filled ink block rather than an
-indicator bar. The main column is a sticky header (min 61px) ruled off in **solid ink** —
+indicator bar. The main column is a sticky header (min 61px) ruled off with the **heavy rule** —
 the one full-ink horizontal rule in the chrome — over a 24px-padded page, optionally capped
 at 1180px (`.page-narrow`).
 
@@ -293,25 +330,26 @@ narrows to 58px, page padding drops to 16px.
 ### Named Rules
 
 **The Ruled Row Rule.** Summary counts are set as one ruled row of annotations — numeral
-beside its condensed uppercase label, divided by hairlines, topped by a solid ink rule —
+beside its condensed uppercase label, divided by hairlines, topped by a heavy rule —
 never as a row of padded stat tiles. At narrow widths the row scrolls; it does not reflow
 into cards.
 
 ## Elevation & Depth
 
-The system is flat. Depth is carried entirely by hairline rules, by the warm-neutral
-ladder (margin → paper → sheet), and by weight of rule: a hairline (#d8d7d0) divides,
-a heavier rule (#b4b3aa) bounds a control, and a solid ink rule separates the header from
-the page and a table head from its body. Panels are sheets laid on the page, not cards
-lifted off it.
+The system is flat. Depth is carried entirely by hairline rules, by the blue-neutral ladder
+(margin → paper → sheet), and by weight of rule: a hairline (#1d2936) divides and a heavier
+rule (#34485f) bounds a control, a header against a page, and a table head against its body.
+Panels are sheets laid on the page, not cards lifted off it — and on the canvas, a node reads
+as laid on the board because the board is a step darker than the node, not because the node
+casts anything.
 
 Exactly one shadow token exists, and it appears only on content that floats over the page:
 the command-preview overlay card and the reconnect modal. Both also carry a scrim
-(`color-mix(in srgb, var(--ink) 48%, transparent)` / `rgba(18,18,18,.48)`).
+(`color-mix(in srgb, var(--ink) 48%, transparent)`).
 
 ### Shadow Vocabulary
-- **Lift** (`box-shadow: 0 2px 3px rgba(18,18,18,.05), 0 14px 34px rgba(18,18,18,.12)`;
-  smoked: `0 2px 3px rgba(0,0,0,.5), 0 16px 40px rgba(0,0,0,.55)`): overlays only.
+- **Lift** (`box-shadow: 0 2px 3px rgba(0,0,0,.45), 0 16px 40px rgba(0,0,0,.55)`;
+  paper: `0 2px 3px rgba(13,22,32,.05), 0 14px 34px rgba(13,22,32,.12)`): overlays only.
 
 ### Named Rules
 
@@ -329,14 +367,15 @@ has no rounded corners, so neither do panels, buttons, inputs, pills, blocks, ca
 (`rx="0"`), badges, the scrollbar thumb or the modal.
 
 Borders are the primary form device and they are load-bearing: 1px hairline for panels,
-tables and bar lines; 1px heavy rule for inputs and controls; 1.2–1.4px for pills, legend
-swatches, timeline dots and canvas ports; 1.3px for score blocks and node bodies; 2px red
-for a failed block; 2.4px for a selected node. Dashed borders are a notation, not decoration:
+tables and bar lines; 1px heavy rule for inputs, controls and major divisions; 1.2–1.4px for
+pills, legend swatches, timeline dots and canvas ports; 1.3px for score blocks and node
+bodies; 2px red for a failed block; 2.4px blue for a selected node. Dashed borders are a notation, not decoration:
 `stroke-dasharray` and `border-style: dashed` mark a skipped step, a pending step, an armed
 port, an unvalidated node and an OnFailure / Always edge.
 
 Geometry is rectangular everywhere, including the brand mark: three 9×12.8 blocks — solid,
-hatched, dashed-open — which is the status vocabulary itself, authored inline as SVG.
+hatched, dashed-open — which is the status vocabulary itself, authored inline as SVG and set
+in signal blue.
 
 ### Named Rules
 
@@ -349,10 +388,10 @@ may not run": skipped, pending, conditional edge, armed port. It is never a styl
 ## Components
 
 ### Buttons
-- **Shape:** square (0), 1px solid ink border, 6px 13px padding, 600 12.5px Archivo.
-- **Default:** sheet ground, ink text; hover fills band (#e3e3e0), active fills rule.
-- **Primary:** ink ground, paper text; hover drops to Ink 2. One per header — the single
-  most likely next action.
+- **Shape:** square (0), 1px solid heavy-rule border, 6px 13px padding, 600 12.5px Archivo.
+- **Default:** sheet ground, ink text; hover fills band, active fills rule.
+- **Primary:** signal blue ground, blue-ink text; hover lightens the blue by 18%. One per
+  header — the single most likely next action.
 - **Danger:** sheet ground, red text and red border; hover fills red wash.
 - **Ghost:** transparent border and ground, Ink 2 text; hover fills band. Used for icon-only
   back links and the theme toggle.
@@ -364,8 +403,8 @@ may not run": skipped, pending, conditional edge, armed port. It is never a styl
 - **Style:** sheet ground, 1px heavy-rule border, square, 6px 9px, 13px Archivo with
   tabular figures. Textareas switch to JetBrains Mono 12px, min-height 64px, vertical resize
   only.
-- **Focus:** border goes to ink plus an inset 2px ink underline (`box-shadow: inset 0 -2px 0`)
-  — a ruled baseline, not a glow.
+- **Focus:** border goes to signal blue plus an inset 2px blue underline
+  (`box-shadow: inset 0 -2px 0`) — a ruled baseline, not a glow.
 - **Label:** condensed uppercase 10.5px at .13em in Ink 3, 3px above the field. Hints are
   11.5px Ink 3 below.
 
@@ -378,20 +417,21 @@ may not run": skipped, pending, conditional edge, armed port. It is never a styl
 ### Navigation
 - Rail on the margin tint; condensed uppercase section heads (Operate / Build /
   Infrastructure); items are 13.5px 500 Ink 2 with a 15px inline SVG icon and 10px gap.
-- **Hover:** band ground, ink text. **Active: a filled ink block** with paper text — the way
-  a held position is a filled block in the score, never a left edge bar.
+- **Hover:** band ground, ink text. **Active: a filled blue block** with blue-ink text — the
+  way a held position is a filled block in the score, never a left edge bar.
 - **Under 960px:** icon over a 9.5px condensed uppercase label, centred, hairline-ruled
   between sections.
 
 ### Status Pills
-- Condensed uppercase 11px at .11em, preceded by a 13px square mark with a 1.2px ink border
-  carrying the state's fill. `pill-accent` is the exception: an attribute ("Dry run",
+- Condensed uppercase 11px at .11em, preceded by a 13px square mark with a 1.2px border
+  carrying the state's own hue and fill; the running and failed pills tint their label to
+  match their mark. `pill-accent` is the exception: an attribute ("Dry run",
   "Required"), set as a band-filled chip with **no mark at all**, because an attribute has no
   status to disagree with.
 
 ### Tables
 - Hairline-ruled rows, no vertical rules, no zebra. Sticky heads in condensed uppercase on a
-  sheet ground above a **solid ink** bottom rule. Numeric columns are right-aligned
+  sheet ground above a **heavy-rule** bottom. Numeric columns are right-aligned
   JetBrains Mono 12px. Row hover tints to margin.
 
 ### The Score (signature component)
@@ -402,34 +442,42 @@ The page's primary drawing and the system's reason for existing.
   960px).
 - **Time runs upward** (`flex-direction: column-reverse`), labelled by a condensed uppercase
   "TIME" with an inline arrow glyph sitting on the sheet at the top of the spine.
-- **The spine:** a full-ink 1px line at 50% of the staff, floor to ceiling. It is the axis
-  columns are read against, and an axis you cannot see is not an axis — it is the one place
-  a hairline would be wrong.
+- **The spine:** a 1px heavy-rule line at 50% of the staff, floor to ceiling. It is the axis
+  columns are read against, and an axis you cannot see is not an axis — a hairline would be
+  wrong here, and so would full ink, which would outshout every block beside it.
 - **Fixed lanes:** `grid-template-columns: repeat(var(--lanes), minmax(0,1fr))`, where
   `--lanes` is set from the **widest stage in the run**, so a column means the same thing
   from the bottom of the staff to the top. A one-invocation stage occupies the first lane
   rather than straddling the spine.
 - **Bar lines:** a 1px hairline above each stage divides the measures; the last stage has
   none.
-- **Blocks:** 1.3px ink border, square, 5px 8px. Height is duration on one shared scale
+- **Blocks:** 1.3px border in the state's own hue, square, 5px 8px. Height is duration on one shared scale
   (stage height = slowest member, floor 50px, ceiling 174px). The fill sits on a `::before`
   layer at z-index 0 and the label is knocked out of it on a sheet-coloured ground — a
   score's hatching is a ground, never something you read text through.
 - **Budget hairline:** a 2px foot bar showing how much of its own stage the invocation used,
-  Ink 3 (red on a failed block).
+  carrying the block's own hue.
 - **Selection:** picking a block drops the rest of the field to .28 opacity and outlines the
-  pick with a 2px ink outline at 2px offset. The detail opens underneath, never in a drawer
+  pick with a 2px blue outline at 2px offset. The detail opens underneath, never in a drawer
   over the drawing.
-- **Legend:** always present on desktop, naming all six fills in words.
-- **Score strip:** the same notation compressed to a 17px row for list rows.
+- **Legend:** always present on desktop, naming all six marks in words.
 
 ### Workflow Canvas
-Authored SVG on a sheet ground ruled at 28px. Node bodies are square (`rx="0"`), sheet-
-filled, 1.3px ink stroke, thickening to 2px on hover and 2.4px with a band fill when
-selected; status restates the score's fills (band for succeeded, red stroke on red wash for
-failed, 5 3 dash for running, 2 3 dash on heavy rule for skipped). Edges carry their
-condition in the **dash before the colour**: OnSuccess solid ink, OnFailure `7 4` dashed in
-red, Always `1.5 3.5` dotted in Ink 3, each with a matching arrow marker.
+Authored SVG on a **paper** board — one step darker than the nodes, so a node reads as a
+sheet laid on the board rather than an outline drawn into it, without any node needing a
+shadow. Two rulings on the 24px module the drag snap uses: a fine hairline grid and a heavy
+major grid every 120px, so the eye can hold its place on a board wider than the viewport.
+
+Node bodies are square (`rx="0"`), sheet-filled, 1.3px heavy-rule stroke, going blue at 2px
+on hover and 2.4px with a blue wash when selected; status restates the score's pairs (blue
+stroke on blue wash for succeeded, red on red wash for failed, cyan `5 3` dash for running,
+`2 3` dash on heavy rule for skipped, amber for a validation warning). The `×N` fan-out badge
+is a blue-outlined annotation, never a solid fill — it is a structural note, not a claim that
+the step succeeded.
+
+Edges carry their condition in **hue and dash together**: OnSuccess solid blue, OnFailure
+`7 4` dashed red, Always `1.5 3.5` dotted violet, each with a matching arrow marker. Reading
+a branch should never require selecting it.
 
 ### Overlay
 Fixed scrim at 48% ink over the viewport, content as a standard card at `min(900px, 100%)`,
@@ -445,26 +493,28 @@ that slide a hatch sideways to say "still working". Everything is suppressed und
 ## Do's and Don'ts
 
 ### Do:
-- **Do** give every new status a distinct **fill** before you give it a colour, and check it
-  in greyscale at 24×15px against the existing six.
+- **Do** give every new status its own **hue and fill together**, and check it both in
+  greyscale and at 24×15px against the existing six.
 - **Do** keep corners square (0) on every surface, including SVG (`rx="0"`).
-- **Do** separate surfaces with hairlines (#d8d7d0), control borders with the heavy rule
-  (#b4b3aa), and major zones with a solid ink rule.
+- **Do** separate surfaces with hairlines (#1d2936) and bound controls and major zones with
+  the heavy rule (#34485f).
 - **Do** set counts, column heads, staff labels and form labels in Barlow Condensed 700
   uppercase at .13em in Ink 3.
 - **Do** reserve JetBrains Mono for commands, paths, exit codes, durations and ids.
 - **Do** keep numerals tabular so live-updating durations never shift their column.
 - **Do** style the browser's own surfaces — `::selection`, scrollbars, `caret-color`,
-  `:focus-visible` (2px solid ink at 2px offset), link underline offset — in the score's
+  `:focus-visible` (2px solid blue at 2px offset), link underline offset — in the score's
   palette.
 - **Do** author icons as inline SVG stroked in `currentColor`.
 - **Do** guard every animation behind `prefers-reduced-motion: reduce`.
-- **Do** make the active navigation item a filled ink block.
+- **Do** make the active navigation item a filled blue block.
 
 ### Don't:
-- **Don't** introduce a second accent colour, or spend `#a8102a` on anything but failure.
-- **Don't** read a non-zero exit code as a failure: it gets the hatched "finding" fill, not
-  the red one.
+- **Don't** introduce a seventh hue, or spend an existing one on emphasis, decoration or a
+  second state at a different opacity.
+- **Don't** read a non-zero exit code as a failure: it is amber, the finding pair, not red.
+- **Don't** use `--ink` as a fill, a border or a background. It is a text colour; on this
+  ground it is near-white, and a near-white surface will outshout every signal beside it.
 - **Don't** put a shadow on anything that is not covering the page; `--lift` is for overlays.
 - **Don't** use a border radius anywhere.
 - **Don't** set prose, buttons or headings in the condensed uppercase voice, and don't add a
@@ -475,5 +525,5 @@ that slide a hatch sideways to say "still working". Everything is suppressed und
 - **Don't** open a drawer or modal over the score to show a step's detail; drop the field
   back and open it underneath.
 - **Don't** use a glyph icon font, an emoji, or a raster icon.
-- **Don't** let the dark variant diverge: "smoked" inverts the ground and keeps every fill,
-  rule weight and mark identical.
+- **Don't** let the light variant diverge: "paper" moves the ground and restates every hue
+  at print strength, and keeps every fill, rule weight and mark identical.

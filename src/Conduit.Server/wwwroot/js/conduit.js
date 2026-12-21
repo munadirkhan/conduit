@@ -9,7 +9,7 @@ window.conduitTheme = {
     // The component asks for this on first render: the theme is applied from
     // localStorage before Blazor starts, so the component cannot assume a default.
     current() {
-        return document.documentElement.getAttribute('data-theme') || 'light';
+        return document.documentElement.getAttribute('data-theme') || 'dark';
     },
     init() {
         try {

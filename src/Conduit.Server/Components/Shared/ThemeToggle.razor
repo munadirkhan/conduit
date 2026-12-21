@@ -1,6 +1,7 @@
-@* The score is drawn on paper by default: an examiner reads it beside printed case
-   material. The dark variant is the same score smoked — identical fills and rules
-   on an inverted ground — for a lab bench with the lights down.
+@* The score is drawn on the dark ground by default: this is read on a lab bench or
+   a response desk with the lights down, for the length of a shift. The paper variant
+   is the same score on a cool white page — identical fills, identical hues at print
+   strength — for reading beside printed case material.
 
    The button names what it will do, not what is already true, and it asks the page
    for the theme on first render: the choice is persisted in localStorage and applied
@@ -28,7 +29,9 @@
 </button>
 
 @code {
-    private bool _dark;
+    // Matches the stylesheet's default, so the first paint names the right action
+    // even before the page has been asked what it is actually showing.
+    private bool _dark = true;
 
     private string Target => _dark ? "Paper" : "Smoked";
 

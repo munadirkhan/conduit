@@ -4,8 +4,9 @@
    A run is read the way a movement score is read: time runs up the
    page, a block's LENGTH is its exact duration on one shared scale,
    and blocks side by side ran at the same time. Status is carried by
-   the block's FILL — solid, hatched, dotted, open — before it is
-   carried by colour, so a printed run reads the same as a screen one.
+   a HUE and a FILL together — blue solid, amber hatched, cyan barred,
+   red hatched, dotted, open — so the state of a run is legible across
+   a room, and still legible printed in black and white.
 
    The world lends four things and only these: type, palette, density
    and the score. Navigation and controls stay the standard ones.
@@ -67,29 +68,54 @@
 }
 
 /* ---------- the sheet ----------------------------------------------
-   Light by default: this is score paper, and the examiner reads it
-   next to printed case material. The dark variant is the same score
-   smoked — same fills, same rules, inverted ground. */
+   Dark by default, and blue. Not a category habit: the use scene is a
+   lab bench or a response desk with the lights down, read for the whole
+   length of a shift, and a blue-black ground is what the room already
+   is. The paper variant is the same score on a cool white page, for
+   reading beside printed case material.
+
+   Six signal hues carry state, and each means exactly one thing
+   everywhere it appears — in a block, on an edge, in a pill, on a node:
+
+     blue    this went as planned, and the primary action
+     cyan    this is happening now
+     amber   this finished and found something
+     red     this failed
+     violet  this runs either way
+
+   The fill patterns from the printed score are all still here, one step
+   behind the colour. Colour is what an operator reads across the room;
+   the hatch is what survives a monochrome case-file printout. Neither
+   channel is carrying it alone. */
 
 :root {
-    color-scheme: light;
+    color-scheme: dark;
 
-    --paper:   #f7f6f3;   /* the page */
-    --sheet:   #ffffff;   /* the staff field, raised off the page */
-    --margin:  #efeee9;   /* rail and annotation margin */
-    --band:    #e3e3e0;   /* the beat in progress */
-    --rule:    #d8d7d0;   /* hairline */
-    --rule-2:  #b4b3aa;   /* heavier rule, borders of controls */
+    --paper:   #0a0f16;   /* the page */
+    --sheet:   #101722;   /* the staff field, raised off the page */
+    --margin:  #0c121a;   /* rail and annotation margin */
+    --band:    #19242f;   /* the beat in progress */
+    --rule:    #1d2936;   /* hairline */
+    --rule-2:  #34485f;   /* heavier rule, borders of controls */
 
-    --ink:     #121212;
-    --ink-2:   #3f3f3a;
-    --ink-3:   #65655f;   /* marginal numerals; 5.4:1 on paper */
+    --ink:     #e8eff7;
+    --ink-2:   #b0c1d4;
+    --ink-3:   #7e93aa;   /* marginal numerals; 5.5:1 on the sheet */
 
-    --red:     #a8102a;
-    --red-ink: #ffffff;
-    --red-wash:#f6e7ea;
+    --blue:     #5aa9ff;  /* 7.3:1 on the sheet */
+    --blue-ink: #04101f;  /* knocked out of a solid blue block */
+    --blue-wash:#13263c;
 
-    --sel:     #d9e8dd;
+    --cyan:     #35d0e8;
+    --amber:    #f0a93c;
+    --amber-wash:#2d2112;
+    --violet:   #a98cf7;
+
+    --red:     #ff5c75;
+    --red-ink: #1d040a;
+    --red-wash:#2e1119;
+
+    --sel:     #1d3b5c;
 
     --s1: 4px;  --s2: 8px;  --s3: 12px; --s4: 16px;
     --s5: 24px; --s6: 36px; --s7: 56px;
@@ -98,32 +124,41 @@
     --count: "Barlow Condensed", "Archivo Narrow", "Segoe UI", sans-serif;
     --mono:  "JetBrains Mono", "Cascadia Code", Consolas, monospace;
 
-    --lift: 0 2px 3px rgba(18, 18, 18, .05), 0 14px 34px rgba(18, 18, 18, .12);
+    --lift: 0 2px 3px rgba(0, 0, 0, .45), 0 16px 40px rgba(0, 0, 0, .55);
     --rail-w: 206px;
     --head-h: 61px;
 }
 
-:root[data-theme="dark"] {
-    color-scheme: dark;
+:root[data-theme="light"] {
+    color-scheme: light;
 
-    --paper:   #121212;
-    --sheet:   #191916;
-    --margin:  #0d0d0c;
-    --band:    #2a2a25;
-    --rule:    #2e2e28;
-    --rule-2:  #4a4a43;
+    --paper:   #f4f6fa;
+    --sheet:   #ffffff;
+    --margin:  #eaeef5;
+    --band:    #dfe6f0;
+    --rule:    #d2dae6;
+    --rule-2:  #a6b4c6;
 
-    --ink:     #f2f1ec;
-    --ink-2:   #c8c7bf;
-    --ink-3:   #908f87;
+    --ink:     #0d1620;
+    --ink-2:   #39485a;
+    --ink-3:   #5d6f85;   /* 5.1:1 on the sheet */
 
-    --red:     #e8536a;
-    --red-ink: #1a0508;
-    --red-wash:#2a1217;
+    --blue:     #1565d8;  /* 5.6:1 on the sheet */
+    --blue-ink: #ffffff;
+    --blue-wash:#e4edfb;
 
-    --sel:     #2b3b2f;
+    --cyan:     #0e7f96;
+    --amber:    #9a6005;  /* 5.2:1; the dark amber would not hold on white */
+    --amber-wash:#fbf0dc;
+    --violet:   #6b45c9;
 
-    --lift: 0 2px 3px rgba(0, 0, 0, .5), 0 16px 40px rgba(0, 0, 0, .55);
+    --red:     #c01b38;
+    --red-ink: #ffffff;
+    --red-wash:#fbe6ea;
+
+    --sel:     #cfe2fb;
+
+    --lift: 0 2px 3px rgba(13, 22, 32, .05), 0 14px 34px rgba(13, 22, 32, .12);
 }
 
 * { box-sizing: border-box; }
@@ -150,7 +185,7 @@ html, body {
 :root { scrollbar-color: var(--rule-2) transparent; scrollbar-width: thin; caret-color: var(--ink); }
 
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid var(--ink);
+    outline: 2px solid var(--blue);
     outline-offset: 2px;
 }
 
@@ -214,7 +249,7 @@ code, pre, .mono { font-family: var(--mono); font-size: 12px; }
 .nav a:hover { background: var(--band); color: var(--ink); }
 /* The current page is a filled block, the way a held position is a
    filled block in the score. Not a bar down one side. */
-.nav a.active { background: var(--ink); color: var(--paper); }
+.nav a.active { background: var(--blue); color: var(--blue-ink); }
 .nav a svg { width: 15px; height: 15px; flex: 0 0 15px; }
 
 .sidebar-foot { padding: var(--s2) var(--s3); border-top: 1px solid var(--rule); }
@@ -225,7 +260,7 @@ code, pre, .mono { font-family: var(--mono); font-size: 12px; }
     display: flex; align-items: center; justify-content: space-between; gap: var(--s4);
     padding: var(--s3) var(--s5);
     min-height: var(--head-h);
-    border-bottom: 1px solid var(--ink);
+    border-bottom: 1px solid var(--rule-2);
     background: var(--paper);
     position: sticky; top: 0; z-index: 20;
 }
@@ -260,7 +295,7 @@ code, pre, .mono { font-family: var(--mono); font-size: 12px; }
    row, not as three padded tiles with a big number each. */
 .tally {
     display: flex; flex-wrap: wrap; align-items: baseline; gap: 0;
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--rule-2);
     border-bottom: 1px solid var(--rule);
 }
 .tally > div {
@@ -279,7 +314,7 @@ code, pre, .mono { font-family: var(--mono); font-size: 12px; }
 .btn {
     display: inline-flex; align-items: center; gap: 7px;
     padding: 6px 13px;
-    border: 1px solid var(--ink);
+    border: 1px solid var(--rule-2);
     background: var(--sheet);
     color: var(--ink);
     font: 600 12.5px var(--sans);
@@ -291,8 +326,9 @@ code, pre, .mono { font-family: var(--mono); font-size: 12px; }
 .btn:hover:not(:disabled) { background: var(--band); }
 .btn:active:not(:disabled) { background: var(--rule); }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
-.btn-primary { background: var(--ink); border-color: var(--ink); color: var(--paper); }
-.btn-primary:hover:not(:disabled) { background: var(--ink-2); border-color: var(--ink-2); }
+.btn-primary { background: var(--blue); border-color: var(--blue); color: var(--blue-ink); }
+.btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--blue) 82%, white);
+                                    border-color: color-mix(in srgb, var(--blue) 82%, white); }
 .btn-danger { color: var(--red); border-color: var(--red); background: var(--sheet); }
 .btn-danger:hover:not(:disabled) { background: var(--red-wash); }
 .btn-sm { padding: 3px 9px; font-size: 11.5px; }
@@ -311,7 +347,7 @@ input, select, textarea {
 }
 input::placeholder, textarea::placeholder { color: var(--ink-3); }
 input:focus, select:focus, textarea:focus {
-    outline: none; border-color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink);
+    outline: none; border-color: var(--blue); box-shadow: inset 0 -2px 0 var(--blue);
 }
 textarea { resize: vertical; min-height: 64px; font-family: var(--mono); font-size: 12px; }
 label {
@@ -327,7 +363,7 @@ label {
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 th {
     text-align: left; padding: var(--s2) var(--s4) 5px 0;
-    border-bottom: 1px solid var(--ink);
+    border-bottom: 1px solid var(--rule-2);
     position: sticky; top: 0; background: var(--sheet); z-index: 1;
 }
 th:first-child, td:first-child { padding-left: var(--s4); }
@@ -338,10 +374,11 @@ tbody tr:hover { background: var(--margin); }
 td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
 
 /* ---------- status, in the score's own grammar -----------------------
-   Fill before colour: solid succeeded, hatched succeeded-with-a-finding,
-   dotted skipped, open pending, red failed. The same four fills are
-   used by the blocks in the score and by the marks in every table, so
-   the two never disagree. */
+   A hue and a fill together, never one alone: blue solid succeeded,
+   amber hatched succeeded-with-a-finding, cyan barred running, dotted
+   skipped, open pending, red hatched failed. The same six marks are used
+   by the blocks in the score, the nodes on the canvas and the pills in
+   every table, so no two surfaces can disagree about a run. */
 
 .pill {
     display: inline-flex; align-items: center; gap: 6px;
@@ -350,14 +387,15 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
 }
 .pill::before {
     content: ""; width: 13px; height: 13px; flex: 0 0 13px;
-    border: 1.2px solid var(--ink);
+    border: 1.2px solid var(--rule-2);
 }
-.pill-ok::before   { background: var(--ink); }
+.pill-ok::before   { background: var(--blue); border-color: var(--blue); }
 .pill-bad          { color: var(--red); }
 .pill-bad::before  { border-color: var(--red);
                      background: repeating-linear-gradient(45deg, var(--red) 0 1.5px, transparent 1.5px 4.5px); }
-.pill-run::before  { background: var(--band);
-                     background-image: repeating-linear-gradient(45deg, var(--ink) 0 1.5px, transparent 1.5px 5px);
+.pill-run          { color: var(--cyan); }
+.pill-run::before  { border-color: var(--cyan); background: var(--band);
+                     background-image: repeating-linear-gradient(90deg, var(--cyan) 0 1.5px, transparent 1.5px 5px);
                      animation: creep 1.1s linear infinite; }
 .pill-idle         { color: var(--ink-3); }
 .pill-idle::before { border-color: var(--rule-2);
@@ -413,7 +451,7 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
    you cannot see is not an axis. */
 .score-staff::before {
     content: ""; position: absolute; left: 50%; top: 0; bottom: 0;
-    width: 1px; background: var(--ink); z-index: 0;
+    width: 1px; background: var(--rule-2); z-index: 0;
 }
 .score-arrow {
     position: absolute; left: 50%; top: 6px; transform: translateX(-50%);
@@ -439,7 +477,7 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
 .score-staff > .score-stage:last-of-type { border-top: none; }
 .block {
     min-width: 0;
-    border: 1.3px solid var(--ink);
+    border: 1.3px solid var(--rule-2);
     padding: 5px 8px;
     position: relative;
     overflow: hidden;
@@ -465,40 +503,50 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
 .block-meta { font-family: var(--mono); font-size: 10.5px; color: var(--ink-3);
               display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* the five fills */
-.block-ok { background: var(--ink); border-color: var(--ink); }
-.block-ok .block-name { color: var(--paper); }
-.block-ok .block-meta { color: var(--rule-2); }
+/* The six fills. Each one is a hue and a hatch together: the hue is what
+   carries across a room, the hatch is what survives a monochrome print. */
+.block-ok { background: var(--blue); border-color: var(--blue); }
+.block-ok .block-name { color: var(--blue-ink); }
+.block-ok .block-meta { color: var(--blue-ink); opacity: .8; }
 
+/* Succeeded, but the tool's exit code says it found something. Not a failure —
+   it is the result the examiner was looking for, so it gets its own hue rather
+   than borrowing red's. */
+.block-finding { border-color: var(--amber); background: var(--amber-wash); }
 .block-finding::before {
-    background: repeating-linear-gradient(45deg, var(--ink) 0 1.5px, transparent 1.5px 7px);
-    opacity: .26;
+    background: repeating-linear-gradient(45deg, var(--amber) 0 2px, transparent 2px 9px);
+    opacity: .42;
 }
+.block-finding > span { background: var(--amber-wash); }
+.block-finding .block-name { color: var(--amber); }
 
 .block-skip { border-style: dashed; border-color: var(--rule-2); }
 .block-skip::before {
     background: radial-gradient(var(--ink-3) .9px, transparent 1.1px) 0 0 / 5px 5px;
-    opacity: .5;
+    opacity: .45;
 }
 .block-skip .block-name { color: var(--ink-3); }
 
-.block-bad { border-color: var(--red); border-width: 2px; }
+.block-bad { border-color: var(--red); border-width: 2px; background: var(--red-wash); }
 .block-bad::before {
-    background: repeating-linear-gradient(45deg, var(--red) 0 3px, transparent 3px 7px);
-    opacity: .85;
+    background: repeating-linear-gradient(45deg, var(--red) 0 2.5px, transparent 2.5px 10px);
+    opacity: .45;
 }
+.block-bad > span { background: var(--red-wash); }
 .block-bad .block-name { color: var(--red); }
-.block-bad .block-meta { color: var(--red); }
+.block-bad .block-meta { color: var(--red); opacity: .8; }
 
-/* Vertical, not another 45-degree hatch: fill is this system's primary status
-   carrier, so running and "finished with a finding" have to read apart at swatch
-   size, and a difference of two pixels in hatch pitch does not. */
-.block-run { border-color: var(--ink); background: var(--band); }
+/* Vertical, not another 45-degree hatch: running and "finished with a finding"
+   have to read apart at swatch size, and a difference of two pixels in hatch
+   pitch does not. The bars creep so the block is visibly alive. */
+.block-run { border-color: var(--cyan); background: var(--band); }
 .block-run::before {
-    background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 8px);
-    opacity: .42;
+    background: repeating-linear-gradient(90deg, var(--cyan) 0 2px, transparent 2px 9px);
+    opacity: .4;
     animation: creep-v 1.1s linear infinite;
 }
+.block-run > span { background: var(--band); }
+.block-run .block-name { color: var(--cyan); }
 @keyframes creep-v { to { background-position: 10px 0; } }
 
 .block-pending { border-style: dashed; border-color: var(--rule-2); }
@@ -508,13 +556,17 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
    a panel over the score. */
 .score.has-selection .block { opacity: .28; }
 .score.has-selection .block.selected { opacity: 1; }
-.block.selected { outline: 2px solid var(--ink); outline-offset: 2px; }
+.block.selected { outline: 2px solid var(--blue); outline-offset: 2px; }
 
 /* the timeout budget, drawn on the block rather than printed in a column */
 .block-budget {
     position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--rule);
 }
 .block-budget i { display: block; height: 100%; background: var(--ink-3); }
+.block-ok .block-budget { background: color-mix(in srgb, var(--blue-ink) 25%, transparent); }
+.block-ok .block-budget i { background: var(--blue-ink); opacity: .55; }
+.block-run .block-budget i { background: var(--cyan); }
+.block-finding .block-budget i { background: var(--amber); }
 .block-bad .block-budget i { background: var(--red); }
 
 .score-legend {
@@ -524,15 +576,15 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
     background: var(--margin);
 }
 .legend-row { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; font-size: 12px; color: var(--ink-2); }
-.legend-sw { width: 24px; height: 15px; flex: 0 0 24px; border: 1.2px solid var(--ink);
+.legend-sw { width: 24px; height: 15px; flex: 0 0 24px; border: 1.2px solid var(--rule-2);
               position: relative; overflow: hidden; padding: 0; }
 .legend-sw::before { content: ""; position: absolute; inset: 0; }
+.legend-sw.block-ok { border-color: var(--blue); }
+.legend-sw.block-finding { border-color: var(--amber); }
+.legend-sw.block-run { border-color: var(--cyan); }
 .legend-sw.block-bad { border: 1.6px solid var(--red); }
 .legend-sw.block-skip, .legend-sw.block-pending { border: 1.2px dashed var(--rule-2); }
 
-/* the compressed score, one row high, for lists */
-.score-strip { display: flex; gap: 2px; align-items: stretch; height: 17px; min-width: 110px; }
-.score-strip > span { flex: 1 1 0; border: 1px solid var(--ink); min-width: 4px; }
 
 /* ---------- command --------------------------------------------------
    Monospace here is code, not costume. */
@@ -575,7 +627,7 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
 
 .banner {
     padding: var(--s2) var(--s3);
-    border: 1px solid var(--ink);
+    border: 1px solid var(--rule-2);
     font-size: 12.5px; display: flex; gap: var(--s3); align-items: flex-start;
     background: var(--sheet);
 }
@@ -638,38 +690,40 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
 .designer-panel:last-child { border-right: none; border-left: 1px solid var(--rule); }
 .designer-panel-head {
     padding: var(--s3) var(--s4) 6px;
-    border-bottom: 1px solid var(--ink);
+    border-bottom: 1px solid var(--rule-2);
     position: sticky; top: 0; background: var(--margin); z-index: 2;
 }
 .designer-panel-body { padding: var(--s3); }
 
-.canvas-wrap { position: relative; overflow: auto; background: var(--sheet); min-height: 0; }
+.canvas-wrap { position: relative; overflow: auto; background: var(--paper); min-height: 0; }
 .canvas {
     display: block; min-width: 100%; min-height: 100%;
     height: 1400px; width: 2200px; touch-action: none;
-    /* ruled score paper */
-    background-image: linear-gradient(var(--rule) 1px, transparent 1px);
-    background-size: 100% 28px;
+    /* The ruling is drawn by the SVG grid patterns in the component, so it
+       scales with the board and cannot drift out of step with the 24px snap. */
 }
 .canvas-empty { position: absolute; inset: 0; display: grid; place-content: center;
                 text-align: center; pointer-events: none; }
 .canvas-hint {
     position: absolute; left: 50%; bottom: var(--s4); transform: translateX(-50%);
-    background: var(--ink); color: var(--paper);
+    background: var(--blue); color: var(--blue-ink);
     padding: 5px var(--s4); font-size: 12px;
     display: flex; align-items: center; gap: var(--s2); z-index: 3;
 }
 
+/* A node is laid on the board, not drawn into it — and it reads that way because
+   the board is darker than the node, not because the node casts a shadow. */
 .node { cursor: grab; }
 .node:active { cursor: grabbing; }
-.node-body { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.3; transition: stroke .12s; }
-.node:hover .node-body { stroke-width: 2; }
-.node.selected .node-body { stroke: var(--ink); stroke-width: 2.4; fill: var(--band); }
+.node-body { fill: var(--sheet); stroke: var(--rule-2); stroke-width: 1.3;
+             transition: stroke .12s, fill .12s; }
+.node:hover .node-body { stroke: var(--blue); stroke-width: 2; }
+.node.selected .node-body { stroke: var(--blue); stroke-width: 2.4; fill: var(--blue-wash); }
 .node.error .node-body { stroke: var(--red); stroke-width: 2; }
-.node.warning .node-body { stroke-dasharray: 6 3; }
-.node.status-succeeded .node-body { fill: var(--band); }
+.node.warning .node-body { stroke: var(--amber); stroke-dasharray: 6 3; }
+.node.status-succeeded .node-body { stroke: var(--blue); fill: var(--blue-wash); }
 .node.status-failed .node-body { stroke: var(--red); fill: var(--red-wash); }
-.node.status-running .node-body { stroke: var(--ink); stroke-dasharray: 5 3; }
+.node.status-running .node-body { stroke: var(--cyan); stroke-dasharray: 5 3; }
 .node.status-skipped .node-body { stroke: var(--rule-2); stroke-dasharray: 2 3; }
 
 .node-title { fill: var(--ink); font-size: 13px; font-weight: 600; font-family: var(--sans); }
@@ -678,17 +732,17 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
 .node-arg   { font-size: 11.5px; font-family: var(--mono); }
 .node-arg-key { fill: var(--ink-3); }
 .node-arg-val { fill: var(--ink); }
-.node-badge { fill: var(--ink); stroke: none; }
-.node-badge-text { fill: var(--paper); font-size: 11.5px; font-weight: 700;
+.node-badge { fill: var(--blue-wash); stroke: var(--blue); stroke-width: 1; }
+.node-badge-text { fill: var(--blue); font-size: 11.5px; font-weight: 700;
                    font-family: var(--mono); text-anchor: middle; }
-.node-spinner { fill: var(--ink); animation: creep 1.2s linear infinite; }
+.node-spinner { fill: var(--cyan); animation: creep 1.2s linear infinite; }
 .node text { pointer-events: none; user-select: none; }
 
-.port { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.4; cursor: crosshair;
-        transition: fill .12s; }
-.port:hover { fill: var(--ink); }
-.port-out.active { fill: var(--ink); }
-.port-in.armed { stroke-dasharray: 2 2; }
+.port { fill: var(--sheet); stroke: var(--rule-2); stroke-width: 1.4; cursor: crosshair;
+        transition: fill .12s, stroke .12s; }
+.port:hover { fill: var(--blue); stroke: var(--blue); }
+.port-out.active { fill: var(--blue); stroke: var(--blue); }
+.port-in.armed { stroke: var(--blue); stroke-dasharray: 2 2; }
 
 .edge { cursor: pointer; }
 .edge:hover path:last-child { stroke-width: 2.6; }
@@ -700,7 +754,7 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
     color: var(--ink); font: 400 12.5px var(--sans); cursor: pointer;
     transition: border-color .12s, background .12s;
 }
-.palette-tool:hover { border-color: var(--ink); background: var(--band); }
+.palette-tool:hover { border-color: var(--blue); background: var(--band); }
 .palette-tool .name { font-weight: 600; display: block; }
 .palette-tool .vendor { font-family: var(--count); font-weight: 700; text-transform: uppercase;
                         letter-spacing: .13em; font-size: 11px; color: var(--ink-3); }
@@ -710,7 +764,7 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
     padding: 6px var(--s2); font-size: 12px; margin-bottom: 4px; cursor: pointer;
     border: 1px solid var(--rule); background: var(--sheet);
 }
-.issue:hover { border-color: var(--ink); }
+.issue:hover { border-color: var(--rule-2); }
 .issue-error { border-color: var(--red); background: var(--red-wash); }
 .issue-warning { background: var(--band); }
 .issue-code { font-family: var(--mono); font-size: 10.5px; font-weight: 700; flex: 0 0 auto; }
@@ -737,11 +791,11 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
     position: absolute; left: 0; top: 4px;
     width: 13px; height: 13px; border: 1.3px solid var(--rule-2); background: var(--sheet);
 }
-.timeline-stage.ok  .timeline-dot { border-color: var(--ink); background: var(--ink); }
+.timeline-stage.ok  .timeline-dot { border-color: var(--blue); background: var(--blue); }
 .timeline-stage.bad .timeline-dot { border-color: var(--red);
     background: repeating-linear-gradient(45deg, var(--red) 0 1.5px, transparent 1.5px 4.5px); }
-.timeline-stage.run .timeline-dot { border-color: var(--ink); background: var(--band);
-    background-image: repeating-linear-gradient(45deg, var(--ink) 0 1.5px, transparent 1.5px 5px);
+.timeline-stage.run .timeline-dot { border-color: var(--cyan); background: var(--band);
+    background-image: repeating-linear-gradient(90deg, var(--cyan) 0 1.5px, transparent 1.5px 5px);
     animation: creep 1.1s linear infinite; }
 .timeline-label { margin-bottom: var(--s2); }
 
@@ -776,4 +830,4 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
 }
 
 /* the mark, in the score's own vocabulary */
-.brand-mark { display: block; color: var(--ink); margin-bottom: 7px; }
+.brand-mark { display: block; color: var(--blue); margin-bottom: 7px; }
