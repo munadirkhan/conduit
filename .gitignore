@@ -9,5 +9,6 @@ sample-output/
 .vs/
 .vscode/
 
-# Impeccable design-tool working state (decision mocks, review captures, surface briefs)
+# Local editor and design-tool working state
+.claude/
 .impeccable/
