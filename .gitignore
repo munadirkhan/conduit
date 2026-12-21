@@ -12,3 +12,4 @@ sample-output/
 # Local editor and design-tool working state
 .claude/
 .impeccable/
+.handoff/
