@@ -142,7 +142,7 @@ Six projects:
 | `Conduit.Data` | EF Core model, SQLite provider, migrations |
 | `Conduit.Server` | Blazor Web App + REST API |
 | `Conduit.Triage` | The `conduit-triage` CLI |
-| `Conduit.Engine.Tests` | 133 xUnit tests over the engine |
+| `Conduit.Engine.Tests` | 136 xUnit tests over the engine |
 
 `docs/ARCHITECTURE.md` goes through the design in detail.
 
